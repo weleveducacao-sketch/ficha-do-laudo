@@ -1,0 +1,13 @@
+{
+  "web": "20261207T180653",
+  "arquivos": [
+    "ficha.html",
+    "shim.js",
+    "satelite/index.html",
+    "fipezap/index.html"
+  ],
+  "baixar": "https://github.com/weleveducacao-sketch/ficha-do-laudo/releases/latest/download/Ficha-do-Laudo.zip",
+  "minPrograma": "0.3.0",
+  "programa": "0.3.0",
+  "novidades": "Primeira versão com atualização automática da ficha."
+}
