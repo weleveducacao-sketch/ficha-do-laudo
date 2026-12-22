@@ -237,6 +237,11 @@ var BDI_OBRAS=["Construção de edifícios","Construção de rodovias e ferrovia
 var BDI_QS=["1º quartil","Médio","3º quartil"];
 var BDI_TAB=[[20.34,22.12,25.00],[19.60,20.97,24.23],[20.76,24.18,26.44],[24.00,25.84,27.86],[22.80,27.48,30.95],[11.10,14.02,16.80]];
 function ehAcordao(){return /^Ac/.test(d.bdi_modo||"")}
+/* Ross-Heidecke: coeficiente de Heidecke (%) para os 9 estados de conservação (a a i = 1,0 a 5,0) */
+var HEID=[0,0.32,2.52,8.09,18.10,33.20,52.60,75.20,100];
+var CUSTO_DIR=["Orçamento, no mínimo sintético","CUB para projeto semelhante ao projeto-padrão","CUB para projeto diferente do projeto-padrão, com os devidos ajustes"];
+var BDI_FUND=["Automático","Calculado","Justificado","Arbitrado"];
+var FC_FUND=["Inferido em mercado semelhante","Justificado","Arbitrado"];
 var CONS=["1 - Novo","2 - Entre novo e regular","3 - Regular","4 - Entre regular e reparos simples","5 - Reparos simples","6 - Entre reparos simples e importantes","7 - Reparos importantes","8 - Entre reparos importantes e sem valor","9 - Sem valor"];
 var FOTOCAT=["Identificação do logradouro","Identificação do condomínio","Identificação do avaliando","Fachada","Rua / entorno","Sala / living","Sala de jantar","Varanda / sacada","Cozinha","Despensa","Área de serviço","Lavabo","Escritório","Quartos","Suíte","Banheiros","Banheiro de suíte","Vaga de garagem","Área externa / quintal","Benfeitorias","Patologias / danos","Terreno / divisas","Outras"];
 
@@ -339,10 +344,14 @@ var S=[
  {k:"bdi_quart",l:"Quartil (Acórdão 2622/2013)",ty:"select",o:BDI_QS,rr:1,si:ehAcordao},
  {k:"bdi",l:"BDI (%)",ty:"number",h:"No modo Acórdão, o valor vem da tabela do TCU."},
  {ty:"box",id:"bdibox"},
- {k:"a_equiv",l:"Área equivalente de construção (m²)",ty:"number",h:"Se tiver varandas, garagem ou áreas com coeficiente diferente, descreva abaixo."},
- {k:"vida_util",l:"Vida útil referencial (anos)",ty:"number"},
+ {k:"benf",l:"Benfeitorias (depreciação de Ross-Heidecke)",ty:"table",w:1,ini:benfIni,h:"Uma linha por benfeitoria (galpão, casa, edícula, piscina). Área equivalente de construção, idade aparente, vida útil, estado de conservação e valor residual. O unitário em branco usa CUB × (1 + BDI).",cols:[
+   {k:"desc",l:"Benfeitoria"},{k:"area",l:"Área equivalente (m²)",n:1},{k:"idade",l:"Idade aparente (anos)",n:1},{k:"vida",l:"Vida útil (anos)",n:1},{k:"est",l:"Estado (Heidecke)",o:CONS},{k:"res",l:"Residual (%)",n:1},{k:"unit",l:"Unitário (R$/m²)",n:1}]},
  {k:"heid_tab",l:"Tabela de Heidecke que prefere",ty:"select",o:["Letras (A a I)","Números (1,0 a 5,0)","Sem preferência"]},
- {k:"fc",l:"Fator de comercialização (FC)",ty:"number",h:"Deixe em branco para eu propor com base no Manual SPU."},
+ {k:"fc",l:"Fator de comercialização (FC)",ty:"number",h:"Em branco, o cálculo usa 1,00 e o laudo marca o FC para conferir."},
+ {k:"fc_fund",l:"Fator de comercialização: como foi obtido",ty:"select",o:FC_FUND,d:"Justificado",h:"Item 3 da tabela de fundamentação do evolutivo (NBR 14653-2): inferido = 3 pontos, justificado = 2, arbitrado = 1."},
+ {k:"custo_dir",l:"Custo direto: como foi estimado",ty:"select",o:CUSTO_DIR,d:CUSTO_DIR[1],h:"Item 1 da tabela de fundamentação do custo: orçamento = 3 pontos, CUB de projeto semelhante = 2, CUB de projeto diferente ajustado = 1."},
+ {k:"bdi_fund",l:"BDI: fundamentação",ty:"select",o:BDI_FUND,d:"Automático",h:"Automático: Acórdão 2622/2013 = justificado (2 pontos); manual = arbitrado (1 ponto)."},
+ {ty:"box",id:"rhbox"},
  {k:"evol_obs",l:"Observações do evolutivo",ty:"textarea",w:1}
 ]},
 {id:"invol",t:"Método involutivo",sub:"Projeto hipotético, receita, custos e fluxo de caixa.",m:["Involutivo"],f:[
@@ -445,7 +454,7 @@ function tableEl(f){
     return tr;
   }
   function paint(){tb.textContent="";(d[f.k]||[]).forEach(function(r,i){tb.appendChild(row(r,i))})}
-  d[f.k]=d[f.k]||[]; if(!d[f.k].length)d[f.k].push({});
+  d[f.k]=d[f.k]||[]; if(!d[f.k].length)d[f.k].push(f.ini?f.ini():{});
   paint();
   wrap.appendChild(h("div",{class:"tbl"},[tbl]));
   wrap.appendChild(h("div",{style:"margin-top:8px"},[h("button",{type:"button",text:"Adicionar linha",onclick:function(){d[f.k].push({});paint();changed()}})]));
@@ -544,6 +553,7 @@ function update(){
   document.querySelectorAll("#form input[type=number]").forEach(function(e){e.classList.toggle("vazio",e.value==="")});
   if(typeof pintarFz==="function"&&typeof marca!=="undefined")pintarFz();
   if(typeof pintarEvol==="function")pintarEvol();
+  if(d.metodo==="Evolutivo")pintarRH();
   pintarEnqAuto();
   if(cur&&d.res_excel&&d.res_excel.id&&!d.enq_auto&&!enqTentado[cur]){enqTentado[cur]=1;regrauExcel()}
   carimbo();
@@ -657,9 +667,9 @@ async function remontarWord(btn){
     var j=await (await fetch("/_blob/"+d.laudo_gerado.id)).json(),secoes=j.secoes||[];
     btn.textContent="Lendo os anexos...";
     var adR=calcAdotado(marca&&marca.fipezap);
-    if(adR&&(d.arbitrio!==(adR.pct?-adR.pct:0)||d.v_final!==adR.final)){d.arbitrio=adR.pct?-adR.pct:0;d.v_final=adR.final;mostraCampos(["arbitrio","v_final"]);changed()}
+    if(adR&&(d.arbitrio!==(adR.pct?-adR.pct:0)||(d.metodo!=="Evolutivo"&&d.v_final!==adR.final))){d.arbitrio=adR.pct?-adR.pct:0;if(d.metodo!=="Evolutivo")d.v_final=adR.final;mostraCampos(["arbitrio","v_final"]);changed()}
     var ex=await anexosResultado();ex.adotado=adR;ultimoAdotado=adR;
-    icDaPlanilha(ex.enq);grausLaudo(ex);
+    icDaPlanilha(ex.enq);grausLaudo(ex);prepEvol(ex,adR);
     try{ex.marca=await prepararMarca()}catch(e){ex.marca=null}
     btn.textContent="Montando o Word...";
     var blob=await montarDocx(JSON.parse(JSON.stringify(secoes)),ex);
@@ -1174,7 +1184,7 @@ var PARTES=[
   function(){return "TAREFA: escreva somente a seção 6 (Diagnóstico de Mercado), conforme a NBR 14653-1 (estrutura, conduta e desempenho do mercado), sobre o mercado imobiliário de "+([d.bairro,d.cidade].filter(Boolean).join(", ")||"[cidade]")+(d.uf?"/"+d.uf:"")+" para imóvel do tipo "+(d.tipo_imovel||"informado na ficha")+(d.finalidade?" (finalidade: "+d.finalidade+")":"")+", com base no seu próprio conhecimento. Organize em três subitens, cada um num bloco do tipo sub seguido de um parágrafo: '6.1 Estrutura do mercado' (segmento e porte do município, população se souber, perfil econômico, oferta e demanda desse tipo de imóvel, concentração da oferta, imóveis substitutos); '6.2 Conduta do mercado' (comportamento de compradores e vendedores: margem de negociação entre preço pedido e preço fechado, formas de pagamento e acesso a crédito e efeito dos juros, tempo de exposição típico até a venda ou locação); '6.3 Desempenho do mercado' (absorção, evolução recente de preços, tendência de curto prazo e conclusão de liquidez"+(d.liquidez?" ("+d.liquidez+")":"")+", justificada). Cada parágrafo com no máximo 7 linhas (cerca de 90 palavras), sem listas, sem tabelas e sem marcações [A CONFERIR]. Escreva o diagnóstico com o seu conhecimento do mercado da cidade e do segmento; não escreva frases dizendo que a ficha não traz dados ou que não há elementos para quantificar. Use só fatos que você conhece com segurança; se não souber um número, não o cite."},
   function(){return "TAREFA: escreva somente a seção 7 (Indicação do Método e Procedimentos). Indique o método da ficha e detalhe os procedimentos; no comparativo, descreva o período da pesquisa, a amostra (quantidade de dados pesquisados e utilizados) e cada variável (tipo, amplitude e hipótese) a partir do relatório de resultados (PDF) e da planilha (Excel) anexados. Organize a seção em subitens numerados (7.1, 7.2...), cada subtítulo num bloco do tipo sub. No subitem 'Variáveis analisadas', cada variável vai num bloco do tipo var, no formato {\"tipo\":\"var\",\"nome\":\"Área construída\",\"texto\":\"tipo, amplitude e hipótese\"}; não numere as variáveis."+(d.metodo==="Evolutivo"?" No evolutivo, use o CUB/m² (cub_documento: Sinduscon, mês, tipologia e valor) e o BDI"+(ehAcordao()?" (bdi_documento: Acórdão 2622/2013 – TCU, tipo de obra e quartil)":"")+" informados na ficha. NÃO reproduza a tabela do CUB nem a do BDI e não escreva o subitem 'Custo unitário básico e BDI adotados': a ficha insere esse subitem, com as duas tabelas, no fim da seção 7.":"")},
   function(){return "TAREFA: escreva as seções 8, 9, 10 e 11. Use os GRAUS DO LAUDO informados acima e os valores da ficha (vu_calc, v_calc, ic_min, ic_max, r2, arbitrio, v_final, liquidez, area_ref). Não calcule nem estime valores que não estejam na ficha; marque [A CONFERIR] no lugar. Na 9, comece pelo subitem '9.1 Resultado da avaliação' (bloco sub) com um parágrafo curto de apresentação; NÃO escreva tabela no 9.1: a ficha insere a tabela do intervalo de confiança e do campo de arbítrio logo após esse parágrafo. Se a planilha anexada trouxer o quadro do grau de fundamentação, comente na 8 o enquadramento atingido sem reproduzir o quadro nem o texto de rebaixamento de grau, que são inseridos automaticamente logo após a seção 8. Não escreva local, data nem assinatura. Use o relatório de resultados (PDF) para os números do resultado quando a ficha não os tiver. Na 11, liste os anexos: Anexo I dados de mercado; Anexo II resultado do tratamento estatístico; Anexo III relatório fotográfico; Anexo IV documentação; ART."+(ultimoAdotado&&ultimoAdotado.transacao?" As amostras são de TRANSAÇÃO: não há desconto, redutor de oferta, FipeZAP nem ajuste no campo de arbítrio; o valor adotado é a estimativa de tendência central (valor unitário médio × área de referência). Na 9, escreva só o subitem '9.1 Resultado da avaliação' (bloco sub); NÃO escreva o subitem 9.2 Valor adotado: a ficha o insere com o valor adotado de "+reais(ultimoAdotado.final)+". Na 10, use esse valor adotado (v_final) e não fale em desconto nem em campo de arbítrio."
-    :ultimoAdotado?" Na 9, escreva só o subitem '9.1 Resultado da avaliação' (bloco sub) com a tabela; NÃO escreva o subitem 9.2 Valor adotado nem a justificativa do desconto: a ficha insere o 9.2 com o desconto médio do FipeZAP ("+pctTxt(ultimoAdotado.pct)+") e o valor adotado de "+reais(ultimoAdotado.final)+". Na 10, use esse valor adotado (v_final).":"")}
+    :ultimoAdotado?" Na 9, escreva só o subitem '9.1 Resultado da avaliação' (bloco sub) com a tabela; NÃO escreva o subitem 9.2 Valor adotado nem a justificativa do desconto: a ficha insere o 9.2 com o desconto médio do FipeZAP ("+pctTxt(ultimoAdotado.pct)+") e o valor adotado de "+reais(ultimoAdotado.final)+". Na 10, use esse valor adotado (v_final).":"")+evolPrompt()}
 ];
 function geraMsg(t,bad){var m=$("#germsg");m.textContent=t;m.style.color=bad?"var(--bad)":""}
 /* ---------- desconto médio FipeZAP (Raio-X) para o 9.2 Valor adotado ----------
@@ -1214,6 +1224,75 @@ function valorComercial(v){var passos=[100000,50000,10000,5000,1000,500,100,50,1
 /* desconto do FipeZAP só para amostras de oferta; transação usa o valor unitário médio, sem desconto e sem arbítrio */
 function mostraCampos(ks){ks.forEach(function(k){var e=document.getElementById("f_"+k);if(e)e.value=d[k]==null?"":d[k]})}
 function usaFipe(){var t=d.tipo_amostra||"";return t==="Oferta"||(!t&&/^Comparativo/i.test(d.metodo||""))} /* em branco no comparativo = oferta */
+/* ---------- método evolutivo: Ross-Heidecke, VI = (VT + CB) × FC e graus de fundamentação (NBR 14653-2, tabelas 6, 7, 10 e 11) ---------- */
+function benfIni(){
+  var id=d.idade_ap!=null&&d.idade_ap!==""?d.idade_ap:d.idade_real;
+  return {desc:d.tipologia||d.tipo_imovel||"Edificação",area:d.a_equiv||d.a_total||d.a_const_mat||"",idade:id==null?"":id,vida:d.vida_util||"",est:d.conserv||"",res:20,unit:""};
+}
+function heidIdx(s){var m=String(s||"").match(/^\s*(\d)/);return m?Number(m[1])-1:-1}
+function heidRot(i){if(i<0)return "";return /^Letras/.test(d.heid_tab||"")?"abcdefghi".charAt(i):(1+i*0.5).toLocaleString("pt-BR",{minimumFractionDigits:1})}
+function heidNome(i){return i<0?"":String(CONS[i]||"").replace(/^\d\s*-\s*/,"")}
+function unitCub(){return d.cub_val>0?d.cub_val*(1+(Number(d.bdi)||0)/100):null}
+function numOk(v){return typeof v==="number"&&isFinite(v)}
+function calcRH(){
+  var base=(d.benf||[]).filter(function(r){return r&&Object.keys(r).some(function(k){return r[k]!==""&&r[k]!=null})});
+  if(!base.length)base=[benfIni()];
+  var falta=[],L=base.map(function(r,i){
+    var nome=r.desc||("benfeitoria "+(i+1)),u=Number(r.unit)>0?Number(r.unit):unitCub(),A=Number(r.area),id=r.idade===""||r.idade==null?NaN:Number(r.idade),vu=Number(r.vida),ix=heidIdx(r.est),res=r.res===""||r.res==null?0:Number(r.res);
+    var f=[];if(!(A>0))f.push("área");if(!(isFinite(id)&&id>=0))f.push("idade");if(!(vu>0))f.push("vida útil");if(ix<0)f.push("estado");if(!(u>0))f.push(Number(r.unit)>0?"unitário":"CUB");
+    if(f.length){falta.push(nome+": "+f.join(", "));return {nome:nome,ok:false}}
+    var x=Math.min(id/vu,1),a=(x+x*x)/2,C=HEID[ix]/100,dep=(a+(1-a)*C)*(1-res/100),K=1-dep,vn=A*u;
+    return {ok:true,nome:nome,area:A,idade:id,vida:vu,ix:ix,res:res,unit:u,unitCub:!(Number(r.unit)>0),x:x,alfa:a,C:C,dep:dep,K:K,vn:vn,vd:vn*K};
+  });
+  var ok=!falta.length&&L.length>0,vn=0,vd=0,ar=0;L.forEach(function(l){if(l.ok){vn+=l.vn;vd+=l.vd;ar+=l.area}});
+  return {ok:ok,linhas:L,falta:falta,vn:vn,vd:vd,area:ar,K:vn>0?vd/vn:null};
+}
+function calcEvol(adot){
+  var rh=calcRH(),vt=adot&&adot.final>0?adot.final:(d.vt_final>0?d.vt_final:null),fcOk=Number(d.fc)>0,fc=fcOk?Number(d.fc):1;
+  var r={rh:rh,vt:vt,fc:fc,fcFalta:!fcOk,ok:rh.ok&&vt>0};
+  if(!r.ok)return r;
+  r.soma=vt+rh.vd;r.vi=r.soma*fc;r.final=valorComercial(r.vi);r.arred=(r.vi-r.final)/r.vi*100;r.pctCB=rh.vd/r.soma*100;
+  return r;
+}
+var GR_PTS={III:3,II:2,I:1};
+function fundEvol(gTerreno){
+  var p1=d.custo_dir===CUSTO_DIR[0]?3:d.custo_dir===CUSTO_DIR[2]?1:2;
+  var bf=d.bdi_fund&&d.bdi_fund!=="Automático"?d.bdi_fund:(ehAcordao()?"Justificado":"Arbitrado"),p2={Calculado:3,Justificado:2,Arbitrado:1}[bf]||1;
+  var rh=calcRH(),novos=rh.linhas.length&&rh.linhas.every(function(l){return l.ok&&l.idade===0&&l.ix===0}),p3=novos?3:2;
+  var pc=[p1,p2,p3],sc=p1+p2+p3,gc=sc>=7&&p1===3&&p2>=2&&p3>=2?"III":sc>=5&&p1>=2&&p2>=2?"II":sc>=3&&p1>=1&&p2>=1&&p3>=1?"I":"";
+  var e1=GR_PTS[gTerreno]||0,e2=GR_PTS[gc]||0,e3={"Inferido em mercado semelhante":3,Justificado:2,Arbitrado:1}[d.fc_fund||"Justificado"]||2;
+  var pe=[e1,e2,e3],se=e1+e2+e3,ge=se>=8&&e1===3&&e2===3&&e3>=2?"III":se>=5&&e1>=2&&e2>=2?"II":se>=3&&e1>=1&&e2>=1&&e3>=1?"I":"";
+  return {custo:{p:pc,soma:sc,g:gc,bdi:bf,novos:novos},evol:{p:pe,soma:se,g:ge,terreno:gTerreno||""}};
+}
+/* no evolutivo, o 9.2 é o valor do terreno; o valor do imóvel (v_final) vem de VI = (VT + CB) × FC */
+var ultimoEvol=null,ultimoFundEv=null;
+function evolPrompt(){
+  if(d.metodo!=="Evolutivo")return "";
+  var ev=ultimoEvol,F=ultimoFundEv;
+  return " MÉTODO EVOLUTIVO (prevalece sobre o que foi dito acima sobre o valor adotado e a conclusão): na seção 9, os subitens 9.1 e 9.2 referem-se ao TERRENO"+(ev&&ev.vt?" (valor do terreno VT = "+reais(ev.vt)+")":"")+". A ficha insere depois do 9.2 os subitens '9.3 Custo de reedição das benfeitorias' (depreciação de Ross-Heidecke) e '9.4 Valor do imóvel pelo método evolutivo'; NÃO os escreva e não escreva tabelas de custo, de depreciação ou de valor do imóvel. Na seção 8, a ficha insere, depois do quadro do terreno, as tabelas de fundamentação da quantificação do custo de benfeitorias (tabelas 6 e 7 da NBR 14653-2) e do método evolutivo (tabelas 10 e 11); não as reproduza, apenas comente"+(F?": terreno grau "+(F.evol.terreno||"[A CONFERIR]")+" no método comparativo; quantificação do custo grau "+(F.custo.g||"[A CONFERIR]")+" ("+F.custo.soma+" pontos); método evolutivo grau "+(F.evol.g||"[A CONFERIR]")+" ("+F.evol.soma+" pontos), que é o grau de fundamentação do laudo":"")+". Grau de precisão: o do terreno. "+(ev&&ev.ok?"Na 10, o valor de mercado do imóvel é "+reais(ev.final)+" (VI = (VT + CB) × FC, arredondado), escrito também por extenso; nunca use o valor do terreno como valor do imóvel.":"Na 10, o valor do imóvel é (VT + CB) × FC; como a ficha não tem todos os dados, marque [A CONFERIR] no valor.");
+}
+function prepEvol(ex,adot){
+  if(d.metodo!=="Evolutivo"||!ex)return null;
+  if(adot&&adot.final>0&&d.vt_final!==adot.final){d.vt_final=adot.final;changed()}
+  var ev=calcEvol(adot);ex.evol=ev;ultimoEvol=ev;
+  var gT=ex.graus?ex.graus.f:"";
+  if(ex.graus&&ex.graus.mf)gT=(ex.enq&&ex.enq.grauLaudo)||gT; /* grau do terreno pela pontuação; o grau imposto pelo perito vale para o laudo */
+  ex.fundEv=fundEvol(gT);ultimoFundEv=ex.fundEv;
+  if(ex.graus){ex.graus.fTerreno=gT;if(!ex.graus.mf)ex.graus.f=ex.fundEv.evol.g||ex.graus.f}
+  if(ev.ok&&d.v_final!==ev.final){d.v_final=ev.final;mostraCampos(["v_final"]);changed()}
+  return ev;
+}
+function pintarRH(){
+  var box=$("#rhbox");if(!box)return;box.textContent="";
+  var adot=calcAdotado(usaFipe()?(marca&&marca.fipezap):null),ev=calcEvol(adot),rh=ev.rh,u=unitCub(),kids=[h("h3",{text:"Custo de reedição e valor do imóvel"})];
+  kids.push(h("div",{class:"hint",text:u?"Unitário padrão: CUB "+reais(d.cub_val)+" × (1 + "+pctTxt(Number(d.bdi)||0)+" de BDI) = "+reais(u)+"/m².":"Falta o CUB (e o BDI) para o unitário padrão das benfeitorias."}));
+  rh.linhas.forEach(function(l){kids.push(h("div",{text:l.ok?l.nome+": "+l.area.toLocaleString("pt-BR")+" m² × "+reais(l.unit)+" = "+reais(l.vn)+"; idade/vida "+pctTxt(l.x*100)+", estado "+heidRot(l.ix)+" ("+heidNome(l.ix)+"), residual "+pctTxt(l.res)+" → depreciação "+pctTxt(l.dep*100)+", fator K "+l.K.toLocaleString("pt-BR",{maximumFractionDigits:4})+" → "+reais(l.vd):l.nome+": incompleta"}))});
+  if(rh.falta.length)kids.push(h("div",{class:"hint",style:"color:var(--bad)",text:"Falta preencher: "+rh.falta.join("; ")+"."}));
+  else kids.push(h("div",{text:"Custo de reedição das benfeitorias (CB): "+reais(rh.vd)}));
+  kids.push(h("div",{text:ev.vt?"Valor do terreno (VT, item 9.2): "+reais(ev.vt):"Valor do terreno: sai do resultado do comparativo (folha Resultado) na geração do laudo."}));
+  if(ev.ok)kids.push(h("div",{style:"margin-top:6px;font-weight:600",text:"VI = ("+reais(ev.vt)+" + "+reais(rh.vd)+") × "+ev.fc.toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:3})+(ev.fcFalta?" (FC em branco)":"")+" = "+reais(ev.vi)+" → valor adotado "+reais(ev.final)+(ev.arred>0?" (arredondado "+pctTxt(ev.arred)+" para baixo)":"")}));
+  box.appendChild(h("div",{class:"falta"+(ev.ok?" ok":""),style:"margin-top:12px"},kids));
+}
 function calcAdotado(fz){
   if(!usaFipe()){
     if(!(d.vu_calc>0)||!(d.area_ref>0))return null;
@@ -1446,11 +1525,14 @@ async function gerarLaudo(){
       if(!cubPronto())avisos.push("a tabela do CUB NÃO entrou no item 7"+(evErr.cub?": "+evErr.cub:cubPedido()?" (a janela do CUB não respondeu; libere pop-ups e gere de novo)":" (preencha estado, mês e tipologia do CUB na folha Evolutivo)"));
       if(ehAcordao()&&!bdiPronto())avisos.push("a tabela do Acórdão 2622/2013 NÃO entrou no item 7"+(evErr.bdi?": "+evErr.bdi:bdiPedido()?" (a janela não respondeu; gere de novo)":" (escolha o tipo de obra e o quartil)"));
     }
-    if(adot&&(d.arbitrio!==-adot.pct||d.v_final!==adot.final)){d.arbitrio=adot.pct?-adot.pct:0;d.v_final=adot.final;mostraCampos(["arbitrio","v_final"]);changed()}
+    if(adot&&(d.arbitrio!==-adot.pct||(d.metodo!=="Evolutivo"&&d.v_final!==adot.final))){d.arbitrio=adot.pct?-adot.pct:0;if(d.metodo!=="Evolutivo")d.v_final=adot.final;mostraCampos(["arbitrio","v_final"]);changed()}
     geraMsg("Lendo os anexos do resultado...");
     var ex=await anexosResultado();ex.adotado=adot;
     icDaPlanilha(ex.enq);
     grausLaudo(ex);
+    var evR=prepEvol(ex,adot);
+    if(evR&&!evR.ok)avisos.push("o cálculo de Ross-Heidecke e o valor do imóvel (VI) NÃO entraram no laudo: "+(evR.rh.falta.length?"falta preencher nas benfeitorias "+evR.rh.falta.join("; "):"falta o valor do terreno (valor unitário e área de referência na folha Resultado)"));
+    if(evR&&evR.ok&&evR.fcFalta)avisos.push("o fator de comercialização está em branco; o cálculo usou 1,00 e o laudo marca o FC para conferir");
     var base=basePrompt(sda,ex),secoes=[];
     for(var i=0;i<PARTES.length;i++){
       geraMsg("Escrevendo o laudo: parte "+(i+1)+" de "+PARTES.length+" (cada parte leva cerca de 1 minuto)...");
@@ -1537,10 +1619,10 @@ async function montarDocx(secoes,ex){
     var resto=LWp-sm,extra=nat.map(function(x,i){return x-mn[i]}),se=extra.reduce(function(x,y){return x+y},0)||1;
     return mn.map(function(x,i){return x+resto*extra[i]/se});
   }
-  function tabela(linhas,sz,hdr){
+  function tabela(linhas,sz,hdr,marc){
     var n=Math.max.apply(null,linhas.map(function(l){return (l||[]).length}))||1,TW=largurasCol(linhas,(sz||20)/2).map(function(x){return Math.round(x*15)});
     return new D.Table({width:{size:TW.reduce(function(a,b){return a+b},0),type:D.WidthType.DXA},columnWidths:TW,layout:D.TableLayoutType.FIXED,rows:linhas.map(function(l,ri){
-      return new D.TableRow({children:Array.from({length:n},function(_,ci){var v=(l||[])[ci];return new D.TableCell({width:{size:TW[ci],type:D.WidthType.DXA},children:[new D.Paragraph({children:runs(v,ri===0,sz||20)})],margins:{top:40,bottom:40,left:60,right:60},shading:hdr&&ri===0?{type:D.ShadingType.CLEAR,color:"auto",fill:hdr}:undefined})})});
+      return new D.TableRow({children:Array.from({length:n},function(_,ci){var v=(l||[])[ci];return new D.TableCell({width:{size:TW[ci],type:D.WidthType.DXA},children:[new D.Paragraph({children:runs(v,ri===0||!!(marc&&marc[ri+"_"+ci]),sz||20)})],margins:{top:40,bottom:40,left:60,right:60},shading:marc&&marc[ri+"_"+ci]?{type:D.ShadingType.CLEAR,color:"auto",fill:"FFE699"}:hdr&&ri===0?{type:D.ShadingType.CLEAR,color:"auto",fill:hdr}:undefined})})});
     })});
   }
   function anexoTit(t,quebra){return new D.Paragraph({heading:D.HeadingLevel.HEADING_1,children:[new D.TextRun({text:t,bold:true,underline:{}})],pageBreakBefore:!!quebra,alignment:D.AlignmentType.CENTER,spacing:{after:240}})}
@@ -1617,18 +1699,61 @@ async function montarDocx(secoes,ex){
       /* tira também qualquer 9.2 escrito no texto (do subtítulo 9.2 até o próximo subtítulo) */
       var em92=false;s9.blocos=(s9.blocos||[]).filter(function(b){if(b&&b.tipo==="sub"){em92=/^\s*9\.2\b/.test(b.texto||"")||/valor adotado/i.test(b.texto||"")}return !em92});
       var novo92=AD.transacao?[
-        {tipo:"sub",texto:"9.2 Valor adotado"},
+        {tipo:"sub",texto:"9.2 Valor adotado"+(d.metodo==="Evolutivo"?" para o terreno":"")},
         {tipo:"p",texto:"Como a amostra é composta por dados de transação, não foi aplicado desconto nem ajuste no campo de arbítrio: adotou-se a estimativa de tendência central do modelo, isto é, o valor unitário médio calculado, multiplicado pela área de referência."},
         {tipo:"tabela",linhas:[["Descrição","Valor"],["Valor unitário médio (R$/m²)",rs(AD.vu)],["Área de referência (m²)",AD.area.toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2})],["Valor calculado",rs(AD.valor)],["Valor adotado (arredondado)",rs(AD.final)]]},
-        {tipo:"p",texto:AD.arred>0?"Para se chegar a um valor comercial, o valor calculado foi arredondado para baixo em "+pc(AD.arred)+", dentro do limite de até 1% admitido pela NBR 14653-1. Assim, o valor adotado para o imóvel é de "+rs(AD.final)+".":"Assim, o valor adotado para o imóvel é de "+rs(AD.final)+"."}
+        {tipo:"p",texto:AD.arred>0?"Para se chegar a um valor comercial, o valor calculado foi arredondado para baixo em "+pc(AD.arred)+", dentro do limite de até 1% admitido pela NBR 14653-1. Assim, o valor adotado para "+(d.metodo==="Evolutivo"?"o terreno":"o imóvel")+" é de "+rs(AD.final)+".":"Assim, o valor adotado para "+(d.metodo==="Evolutivo"?"o terreno":"o imóvel")+" é de "+rs(AD.final)+"."}
       ]:null;
       s9.blocos=s9.blocos.concat(novo92||[
-        {tipo:"sub",texto:"9.2 Valor adotado"},
+        {tipo:"sub",texto:"9.2 Valor adotado"+(d.metodo==="Evolutivo"?" para o terreno":"")},
         {tipo:"p",texto:"Foi utilizado o campo de arbítrio, reduzindo o valor unitário calculado em "+pc(AD.pct)+", que corresponde ao percentual médio de desconto em transações, acumulado em 12 meses encerrado em "+AD.fz.periodo+", considerando todas as transações (com e sem desconto), conforme a Pesquisa Raio-X FipeZAP do "+AD.fz.trimestre+", elaborada pela Fipe e pelo Grupo OLX"+(fzInfo?" (gráfico abaixo).":".")},
         fzInfo?{tipo:"fipezap"}:null,
         {tipo:"tabela",linhas:[["Descrição","Valor"],["Valor unitário calculado (R$/m²)",rs(AD.vu)],["Desconto médio FipeZAP (todas as transações)",pc(AD.pct)],["Valor unitário com desconto (R$/m²)",rs(AD.vuA)],["Área de referência (m²)",AD.area.toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2})],["Valor calculado com desconto",rs(AD.valor)],["Valor adotado (arredondado)",rs(AD.final)]]},
-        {tipo:"p",texto:"Para se chegar a um valor comercial, o valor calculado com desconto foi arredondado para baixo em "+pc(AD.arred)+", dentro do limite de até 1% admitido pela NBR 14653-1. Assim, o valor adotado para o imóvel é de "+rs(AD.final)+"."}
+        {tipo:"p",texto:"Para se chegar a um valor comercial, o valor calculado com desconto foi arredondado para baixo em "+pc(AD.arred)+", dentro do limite de até 1% admitido pela NBR 14653-1. Assim, o valor adotado para "+(d.metodo==="Evolutivo"?"o terreno":"o imóvel")+" é de "+rs(AD.final)+"."}
       ].filter(Boolean));
+    }
+  }
+  /* evolutivo: 9.3 custo de reedição (Ross-Heidecke) e 9.4 valor do imóvel; na seção 8, tabelas 6/7 e 10/11 da NBR 14653-2 */
+  var extra8=[],EV=ex&&ex.evol,FE=ex&&ex.fundEv;
+  if(d.metodo==="Evolutivo"&&EV){
+    var n2=function(n,c){return n.toLocaleString("pt-BR",{minimumFractionDigits:c==null?2:c,maximumFractionDigits:c==null?2:c})},rsE=function(n){return n.toLocaleString("pt-BR",{style:"currency",currency:"BRL"})};
+    var s9e=secoes.filter(function(s){return /^\s*0?9\b/.test(String(s.titulo||""))})[0];
+    if(s9e&&EV.ok){
+      var emE=false;s9e.blocos=(s9e.blocos||[]).filter(function(b){if(b&&b.tipo==="sub")emE=/^\s*9\.[3-9]\b/.test(b.texto||"")||/ross|custo de reedi|m[ée]todo evolutivo/i.test(b.texto||"");return !emE});
+      var RH=EV.rh,uC=unitCub(),conv=/^Letras/.test(d.heid_tab||"")?"letras (a a i)":"numérica (1,0 a 5,0)";
+      var lin=[["Benfeitoria","Área equivalente (m²)","Idade aparente (anos)","Vida útil (anos)","Estado (Heidecke)","Residual (%)","Unitário (R$/m²)","Valor novo (R$)","Fator K","Valor depreciado (R$)"]];
+      RH.linhas.forEach(function(l){lin.push([l.nome,n2(l.area),n2(l.idade,0),n2(l.vida,0),heidRot(l.ix)+" ("+n2(l.C*100)+"%)",n2(l.res,0),n2(l.unit),n2(l.vn),n2(l.K,4),n2(l.vd)])});
+      lin.push(["Total",n2(RH.area),"","","","","",n2(RH.vn),n2(RH.K,4),n2(RH.vd)]);
+      s9e.blocos=s9e.blocos.concat([
+        {tipo:"sub",texto:"9.3 Custo de reedição das benfeitorias"},
+        {tipo:"p",texto:"O custo de reedição das benfeitorias foi obtido pela área equivalente de construção multiplicada pelo custo unitário de reprodução"+(uC?", isto é, o CUB/m² de "+rsE(d.cub_val)+" acrescido do BDI de "+n2(Number(d.bdi)||0)+"%, resultando em "+rsE(uC)+"/m²":"")+", e depreciado pelo critério de Ross-Heidecke, que considera a idade aparente em relação à vida útil e o estado de conservação. Pelo critério de Ross, α = ½ × (x + x²), sendo x a razão entre a idade aparente e a vida útil; o coeficiente C de Heidecke corresponde ao estado de conservação observado na vistoria (tabela de Heidecke, convenção "+conv+"). A depreciação é D = [α + (1 − α) × C] × (1 − R), sendo R o valor residual, e o valor depreciado é o valor novo multiplicado pelo fator K = 1 − D."},
+        {tipo:"tabela",linhas:lin,sz:15},
+        {tipo:"p",texto:"Assim, o custo de reedição das benfeitorias (CB), já depreciado, é de "+rsE(RH.vd)+"."},
+        {tipo:"sub",texto:"9.4 Valor do imóvel pelo método evolutivo"},
+        {tipo:"p",texto:"Pelo método evolutivo (NBR 14653-2, item 8.2.4), o valor do imóvel é obtido pela soma do valor do terreno com o custo de reedição das benfeitorias, multiplicada pelo fator de comercialização: VI = (VT + CB) × FC."},
+        {tipo:"tabela",linhas:[["Descrição","Valor"],["Valor do terreno – VT (item 9.2)",rsE(EV.vt)],["Custo de reedição das benfeitorias – CB (item 9.3)",rsE(RH.vd)],["VT + CB",rsE(EV.soma)],["Fator de comercialização – FC",EV.fcFalta?"[A CONFERIR: FC não informado; adotado 1,00]":n2(EV.fc,EV.fc%1?3:2)],["Valor do imóvel calculado – VI = (VT + CB) × FC",rsE(EV.vi)],["Valor adotado (arredondado)",rsE(EV.final)]]},
+        {tipo:"p",texto:(EV.arred>0?"Para se chegar a um valor comercial, o valor calculado foi arredondado para baixo em "+pctTxt(EV.arred)+", dentro do limite de até 1% admitido pela NBR 14653-1. ":"")+"Assim, o valor do imóvel pelo método evolutivo é de "+rsE(EV.final)+"."}
+      ]);
+    }
+    if(FE){
+      var mk=function(rows,pts){var m={};pts.forEach(function(p,i){if(p>=1&&p<=3)m[(i+1)+"_"+(2+3-p)]=1});return m},mg=function(g){var c={III:1,II:2,I:3}[g];var m={};if(c){m["1_"+c]=1;m["2_"+c]=1}return m};
+      var C6=FE.custo,E10=FE.evol;
+      extra8.push({tipo:"p",negrito:1,texto:"Fundamentação da quantificação do custo de benfeitorias – Tabelas 6 e 7 da NBR 14653-2"});
+      extra8.push({tipo:"tabela",sz:16,hdr:"D9D9D9",marc:mk(0,C6.p),linhas:[["Item","Descrição","Grau III","Grau II","Grau I","Pontos"],
+        ["1","Estimativa do custo direto","Pela elaboração de orçamento, no mínimo sintético","Pela utilização de custo unitário básico para projeto semelhante ao projeto padrão","Pela utilização de custo unitário básico para projeto diferente do projeto padrão, com os devidos ajustes",String(C6.p[0])],
+        ["2","BDI","Calculado","Justificado","Arbitrado",String(C6.p[1])],
+        ["3","Depreciação física","Calculada por levantamento do custo de recuperação do bem, para deixá-lo no estado de novo, ou casos de bens novos ou projetos hipotéticos","Calculada por métodos técnicos consagrados, considerando-se idade, vida útil e estado de conservação","Arbitrada",String(C6.p[2])],
+        ["","Total","","","",String(C6.soma)]]});
+      extra8.push({tipo:"tabela",sz:16,hdr:"D9D9D9",marc:mg(C6.g),linhas:[["Graus","III","II","I"],["Pontos mínimos","7","5","3"],["Itens obrigatórios no grau correspondente","1, com os demais no mínimo no grau II","1 e 2, no mínimo no grau II","Todos, no mínimo no grau I"]]});
+      extra8.push({tipo:"p",texto:"Na quantificação do custo, o custo direto foi estimado "+(C6.p[0]===3?"por orçamento":C6.p[0]===2?"pelo CUB/m² de projeto semelhante ao projeto-padrão":"pelo CUB/m² de projeto diferente do projeto-padrão, com os devidos ajustes")+", o BDI foi "+C6.bdi.toLowerCase()+(ehAcordao()&&C6.bdi==="Justificado"?" pelo Acórdão 2622/2013 – TCU":"")+" e a depreciação física foi "+(C6.novos?"dispensada por se tratar de benfeitoria nova":"calculada pelo critério de Ross-Heidecke")+", somando "+C6.soma+" pontos: grau "+(C6.g||"[A CONFERIR]")+" de fundamentação."});
+      extra8.push({tipo:"p",negrito:1,texto:"Fundamentação do método evolutivo – Tabelas 10 e 11 da NBR 14653-2"});
+      extra8.push({tipo:"tabela",sz:16,hdr:"D9D9D9",marc:mk(0,E10.p),linhas:[["Item","Descrição","Grau III","Grau II","Grau I","Pontos"],
+        ["1","Estimativa do valor do terreno","Grau III de fundamentação no método comparativo ou no involutivo","Grau II de fundamentação no método comparativo ou no involutivo","Grau I de fundamentação no método comparativo ou no involutivo",E10.p[0]?String(E10.p[0]):"[A CONFERIR]"],
+        ["2","Estimativa dos custos de reedição","Grau III de fundamentação no método da quantificação de custo","Grau II de fundamentação no método da quantificação de custo","Grau I de fundamentação no método da quantificação de custo",String(E10.p[1])],
+        ["3","Fator de comercialização","Inferido em mercado semelhante","Justificado","Arbitrado",String(E10.p[2])],
+        ["","Total","","","",String(E10.soma)]]});
+      extra8.push({tipo:"tabela",sz:16,hdr:"D9D9D9",marc:mg(E10.g),linhas:[["Graus","III","II","I"],["Pontos mínimos","8","5","3"],["Itens obrigatórios no grau correspondente","1 e 2, com o 3 no mínimo no grau II","1 e 2, no mínimo no grau II","Todos, no mínimo no grau I"]]});
+      extra8.push({tipo:"p",texto:"O terreno foi avaliado com grau "+(E10.terreno||"[A CONFERIR]")+" de fundamentação no método comparativo, o custo de reedição com grau "+(C6.g||"[A CONFERIR]")+" na quantificação de custo e o fator de comercialização foi "+(d.fc_fund||"Justificado").toLowerCase()+", somando "+E10.soma+" pontos. Assim, o laudo enquadra-se no grau "+(E10.g||"[A CONFERIR]")+" de fundamentação pelo método evolutivo."});
     }
   }
   /* evolutivo: tabela do CUB/m² (Sinduscon) e tabela do BDI (Acórdão 2622/2013-TCU) no fim do item 7, com o valor marcado */
@@ -1710,7 +1835,7 @@ async function montarDocx(secoes,ex){
         else if(b.tipo==="cub"&&cubInfo){R(cubInfo.h+tw(120),{keep:1});P("Tabela do CUB/m² – fonte",{pt:9,depois:200})}
         else if(b.tipo==="bdi"&&bdiInfo){R(bdiInfo.h+tw(120),{keep:1});P("Valores do BDI por tipo de obra – fonte",{pt:9,depois:200})}
         else if(b.tipo==="lista")(b.itens||[]).forEach(function(it){P(it,{larg:LW-48,depois:60})});
-        else if(b.tipo==="tabela"&&Array.isArray(b.linhas)&&b.linhas.length){tabelaH(b.linhas,10);P("")}
+        else if(b.tipo==="tabela"&&Array.isArray(b.linhas)&&b.linhas.length){tabelaH(b.linhas,(b.sz||20)/2);P("")}
         else if(b.texto)P(b.texto,{mult:1.15,depois:120});
       });
       if(t.n===8&&ex&&ex.enq){var Wn=[580,1843,1988,1988,1798,874].map(function(x){return x/1440*96}),T=ex.enq.t||{};
@@ -1718,6 +1843,7 @@ async function montarDocx(secoes,ex){
         [5,6,7,8,9,10].forEach(function(r){var mx=1;["B","C","D","E","F"].forEach(function(cl,ci){mx=Math.max(mx,nl(T[cl+r],7.5,Wn[ci]-tw(100)))});RL(mx,lh(7.5),tw(60)+0.7)});
         RL(1,lh(7.5),tw(60)+0.7);RL(1,lh(7.5),tw(60)+0.7);RL(Math.max(nl(T.D15,7.5,Wn[2]),nl(T.E15,7.5,Wn[3])),lh(7.5),tw(60)+0.7);RL(1,lh(9),tw(60)+0.7);
         if(ex.enq.nota)P(ex.enq.nota,{mult:1.15,depois:120});P("")}
+      if(t.n===8)extra8.forEach(function(b){if(b.tipo==="tabela"){tabelaH(b.linhas,(b.sz||20)/2);P("")}else P(b.texto,{mult:1.15,depois:120,b:b.negrito})});
     });
     P("",{antes:600});P("Cidade",{mult:1.15,depois:120});P("",{antes:600});P("____",{mult:1.15,depois:120});P("Assinatura",{mult:1.15,depois:120});
     if(ex&&ex.amostra&&ex.amostra.length){P("ANEXO I",{b:1,antes:280,depois:160,keep:1,quebra:1,marca:"a1"});tabelaH(ex.amostra,7)}
@@ -1768,10 +1894,11 @@ async function montarDocx(secoes,ex){
       else if(b.tipo==="cub"||b.tipo==="bdi"){}
       else if(b.tipo==="sub")kids.push(new D.Paragraph({heading:D.HeadingLevel.HEADING_2,keepNext:true,spacing:{before:200,after:120},children:[new D.TextRun({text:(b.num?b.num+"  ":"")+b.texto,bold:true,size:24})]}));
       else if(b.tipo==="lista")(b.itens||[]).forEach(function(it){kids.push(new D.Paragraph({children:runs(it),bullet:{level:0},spacing:{after:60}}))});
-      else if(b.tipo==="tabela"&&Array.isArray(b.linhas)&&b.linhas.length){kids.push(tabela(b.linhas));kids.push(new D.Paragraph({text:""}))}
-      else if(b.texto)kids.push(par(b.texto));
+      else if(b.tipo==="tabela"&&Array.isArray(b.linhas)&&b.linhas.length){kids.push(tabela(b.linhas,b.sz,b.hdr,b.marc));kids.push(new D.Paragraph({text:""}))}
+      else if(b.texto)kids.push(par(b.texto,{bold:!!b.negrito}));
     });
-    if(t.n===8&&ex&&!quadroFeito){if(ex.enq)quadro();else if(ex.grau&&ex.grau.length){kids.push(tabela(ex.grau,18,"D9D9D9"));kids.push(new D.Paragraph({text:""}))}quadroFeito=true}
+    if(t.n===8&&ex&&!quadroFeito){if(ex.enq)quadro();else if(ex.grau&&ex.grau.length){kids.push(tabela(ex.grau,18,"D9D9D9"));kids.push(new D.Paragraph({text:""}))}quadroFeito=true;
+      extra8.forEach(function(b){if(b.tipo==="tabela"){kids.push(tabela(b.linhas,b.sz,b.hdr,b.marc));kids.push(new D.Paragraph({text:""}))}else kids.push(par(b.texto,{bold:!!b.negrito}))})}
   });
   if(ex&&ex.enq&&!quadroFeito){kids.push(anexoTit("ENQUADRAMENTO DO GRAU DE FUNDAMENTAÇÃO",true));quadro()}
   /* local, data e assinatura ao fim do corpo */
