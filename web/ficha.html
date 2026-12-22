@@ -242,6 +242,11 @@ var HEID=[0,0.32,2.52,8.09,18.10,33.20,52.60,75.20,100];
 var CUSTO_DIR=["Orçamento, no mínimo sintético","CUB para projeto semelhante ao projeto-padrão","CUB para projeto diferente do projeto-padrão, com os devidos ajustes"];
 var BDI_FUND=["Automático","Calculado","Justificado","Arbitrado"];
 var FC_FUND=["Inferido em mercado semelhante","Justificado","Arbitrado"];
+/* tabela numérica de Heidecke (1,0 a 5,0), a da planilha ROSS.xls: os nomes NÃO são os da tabela por letras */
+var CONS_N=["1,0 - Ótimo","1,5 - Muito bom","2,0 - Bom","2,5 - Intermédio","3,0 - Regular","3,5 - Deficiente","4,0 - Ruim","4,5 - Péssimo","5,0 - Demolição"];
+function heidLetras(){return /^Letras/.test((typeof d!=="undefined"&&d&&d.heid_tab)||"")}
+function consOps(){return heidLetras()?CONS:CONS_N}
+/* tabela clássica por letras (a a i) */
 var CONS=["1 - Novo","2 - Entre novo e regular","3 - Regular","4 - Entre regular e reparos simples","5 - Reparos simples","6 - Entre reparos simples e importantes","7 - Reparos importantes","8 - Entre reparos importantes e sem valor","9 - Sem valor"];
 var FOTOCAT=["Identificação do logradouro","Identificação do condomínio","Identificação do avaliando","Fachada","Rua / entorno","Sala / living","Sala de jantar","Varanda / sacada","Cozinha","Despensa","Área de serviço","Lavabo","Escritório","Quartos","Suíte","Banheiros","Banheiro de suíte","Vaga de garagem","Área externa / quintal","Benfeitorias","Patologias / danos","Terreno / divisas","Outras"];
 
@@ -317,7 +322,7 @@ var S=[
 {id:"const",t:"Construção",sub:"Pule se for terreno. Padrão construtivo e conservação são coisas diferentes: padrão vai de rústico a luxo; conservação vai de novo a sem valor.",f:[
  {k:"tipologia",l:"Tipologia",ty:"text",h:"Ex.: casa térrea, sobrado, apartamento de 3 quartos."},
  {k:"padrao",l:"Padrão construtivo",ty:"select",o:["Rústico","Baixo","Médio","Alto","Fino","Luxo"]},
- {k:"conserv",l:"Estado de conservação (Heidecke)",ty:"select",o:CONS,h:"Se estiver em dúvida, deixe em branco e descreva as patologias abaixo."},
+ {k:"conserv",l:"Estado de conservação (Heidecke)",ty:"select",get o(){return consOps()},h:"Se estiver em dúvida, deixe em branco e descreva as patologias abaixo."},
  {k:"idade_real",l:"Idade real (anos)",ty:"number"},
  {k:"idade_ap",l:"Idade aparente (anos)",ty:"number"},
  {k:"pavs",l:"Pavimentos",ty:"number"},
@@ -345,7 +350,7 @@ var S=[
  {k:"bdi",l:"BDI (%)",ty:"number",h:"No modo Acórdão, o valor vem da tabela do TCU."},
  {ty:"box",id:"bdibox"},
  {k:"benf",l:"Benfeitorias (depreciação de Ross-Heidecke)",ty:"table",w:1,ini:benfIni,h:"Uma linha por benfeitoria (galpão, casa, edícula, piscina). Área equivalente de construção, idade aparente, vida útil, estado de conservação e valor residual. O unitário em branco usa CUB × (1 + BDI).",cols:[
-   {k:"desc",l:"Benfeitoria"},{k:"area",l:"Área equivalente (m²)",n:1},{k:"idade",l:"Idade aparente (anos)",n:1},{k:"vida",l:"Vida útil (anos)",n:1},{k:"est",l:"Estado (Heidecke)",o:CONS},{k:"res",l:"Residual (%)",n:1},{k:"unit",l:"Unitário (R$/m²)",n:1}]},
+   {k:"desc",l:"Benfeitoria"},{k:"area",l:"Área equivalente (m²)",n:1},{k:"idade",l:"Idade aparente (anos)",n:1},{k:"vida",l:"Vida útil (anos)",n:1},{k:"est",l:"Estado (Heidecke)",get o(){return consOps()}},{k:"res",l:"Residual (%)",n:1},{k:"unit",l:"Unitário (R$/m²)",n:1}]},
  {k:"heid_tab",l:"Tabela de Heidecke que prefere",ty:"select",o:["Letras (A a I)","Números (1,0 a 5,0)","Sem preferência"]},
  {k:"fc",l:"Fator de comercialização (FC)",ty:"number",h:"Em branco, o cálculo usa 1,00 e o laudo marca o FC para conferir."},
  {k:"fc_fund",l:"Fator de comercialização: como foi obtido",ty:"select",o:FC_FUND,d:"Justificado",h:"Item 3 da tabela de fundamentação do evolutivo (NBR 14653-2): inferido = 3 pontos, justificado = 2, arbitrado = 1."},
@@ -608,7 +613,7 @@ function open(id){
   if(!id){cur=null;d=defaults();render();return}
   cur=id;ls("s","laudo_atual",id);
   var local=null;try{local=JSON.parse(ls("g","laudo_"+id)||"null")}catch(e){}
-  function go(data){d=Object.assign(defaults(),JSON.parse(JSON.stringify(data||{})));if(!d.fotos)d.fotos=[];var mig=false;d.fotos.forEach(function(p){if(p.leg&&/^(WhatsApp Image|IMG[-_]|DSC|PXL_|Screenshot|Captura|Imagem|photo|image)/i.test(p.leg)){p.leg="";if(p.cat==="Fachada")p.cat="";mig=true}});if(!(data&&data.grau_v2)){d.grau_fund="Automático";d.grau_prec="Automático";d.grau_v2=1;mig=true}render();fillPick();pintarNome();setSaved("aberto");desenharPrevia();if(mig)changed()}
+  function go(data){d=Object.assign(defaults(),JSON.parse(JSON.stringify(data||{})));if(!d.fotos)d.fotos=[];var mig=false;d.fotos.forEach(function(p){if(p.leg&&/^(WhatsApp Image|IMG[-_]|DSC|PXL_|Screenshot|Captura|Imagem|photo|image)/i.test(p.leg)){p.leg="";if(p.cat==="Fachada")p.cat="";mig=true}});if(d.conserv){var cv=heidConv(d.conserv);if(cv!==d.conserv){d.conserv=cv;mig=true}}(d.benf||[]).forEach(function(r){if(r&&r.est){var ce=heidConv(r.est);if(ce!==r.est){r.est=ce;mig=true}}});if(!(data&&data.grau_v2)){d.grau_fund="Automático";d.grau_prec="Automático";d.grau_v2=1;mig=true}render();fillPick();pintarNome();setSaved("aberto");desenharPrevia();if(mig)changed()}
   if(db)db.doc("laudos/"+id).get().then(function(s){go(s.exists?s.data():local)}).catch(function(){go(local)});
   else go(local);
 }
@@ -1230,9 +1235,15 @@ function benfIni(){
   var id=d.idade_ap!=null&&d.idade_ap!==""?d.idade_ap:d.idade_real;
   return {desc:d.tipologia||d.tipo_imovel||"Edificação",area:d.a_equiv||d.a_total||d.a_const_mat||"",idade:id==null?"":id,vida:d.vida_util||"",est:d.conserv||"",res:20,unit:""};
 }
-function heidIdx(s){var m=String(s||"").match(/^\s*(\d)/);return m?Number(m[1])-1:-1}
+/* índice 0..8 do coeficiente; aceita os dois formatos e, se o nome existir nas duas tabelas (Regular, Novo/Ótimo), vale o NOME na tabela em uso */
+function heidIdx(s){s=String(s||"");var mn=s.match(/^\s*(\d),(\d)\s*-\s*(.*)$/),ml=s.match(/^\s*(\d)\s*-\s*(.*)$/),L=heidLetras();
+  if(mn){var nm=mn[3].trim();if(L){if(/^regular$/i.test(nm))return 2;if(/^[óo]timo$/i.test(nm))return 0}return Math.round((Number(mn[1]+"."+mn[2])-1)*2)}
+  if(ml){var nl=ml[2].trim();if(!L){if(/^regular$/i.test(nl))return 4;if(/^novo$/i.test(nl))return 0}return Number(ml[1])-1}
+  return -1}
+/* passa o estado guardado para o nome da tabela em uso, quando o nome existe nela */
+function heidConv(s){var i=heidIdx(s);if(i<0||!s)return s;var ops=consOps();if(ops.indexOf(s)>=0)return s;var alvo=ops[i],nm=String(s).replace(/^[\d,\s]+-\s*/,""),na=alvo.replace(/^[\d,\s]+-\s*/,"");return (/^(regular|novo|[óo]timo)$/i.test(nm)&&(/^(regular|novo|[óo]timo)$/i.test(na)))?alvo:s}
 function heidRot(i){if(i<0)return "";return /^Letras/.test(d.heid_tab||"")?"abcdefghi".charAt(i):(1+i*0.5).toLocaleString("pt-BR",{minimumFractionDigits:1})}
-function heidNome(i){return i<0?"":String(CONS[i]||"").replace(/^\d\s*-\s*/,"")}
+function heidNome(i){return i<0?"":String(consOps()[i]||"").replace(/^[\d,\s]+-\s*/,"")}
 function unitCub(){return d.cub_val>0?d.cub_val*(1+(Number(d.bdi)||0)/100):null}
 function numOk(v){return typeof v==="number"&&isFinite(v)}
 function calcRH(){
