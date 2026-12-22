@@ -228,6 +228,15 @@ a.btnlink{display:inline-block;text-decoration:none}
 (function(){
 var UFS=["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 var SIMNAO=["Sim","Não","Não localizado"];
+/* CUB/m² (tabela do Sinduscon publicada pela CBIC) e BDI (Acórdão 2622/2013-TCU, item 9.1) do método evolutivo */
+var CUB_UFS=["AC","AL","AM","AP","BA","CE","DF","ES","GO","MA","MG","MS","MT","PA","PB","PE","PI","PR","RJ","RN","RO","RR","RS","SC","SE","SP","TO"];
+var CUB_TIPS=["R1-B","PP-4-B","R8-B","PIS","R1-N","PP-4-N","R8-N","R16-N","R1-A","R8-A","R16-A","CAL-8-N","CSL-8-N","CSL-16-N","CAL-8-A","CSL-8-A","CSL-16-A","RP1Q","GI"];
+var CUB_TIPS_L={"R1-B":"Residência unifamiliar, padrão baixo","PP-4-B":"Prédio popular, padrão baixo","R8-B":"Residência multifamiliar 8 pav., padrão baixo","PIS":"Projeto de interesse social","R1-N":"Residência unifamiliar, padrão normal","PP-4-N":"Prédio popular, padrão normal","R8-N":"Residência multifamiliar 8 pav., padrão normal","R16-N":"Residência multifamiliar 16 pav., padrão normal","R1-A":"Residência unifamiliar, padrão alto","R8-A":"Residência multifamiliar 8 pav., padrão alto","R16-A":"Residência multifamiliar 16 pav., padrão alto","CAL-8-N":"Comercial andares livres, padrão normal","CSL-8-N":"Comercial salas e lojas 8 pav., padrão normal","CSL-16-N":"Comercial salas e lojas 16 pav., padrão normal","CAL-8-A":"Comercial andares livres, padrão alto","CSL-8-A":"Comercial salas e lojas 8 pav., padrão alto","CSL-16-A":"Comercial salas e lojas 16 pav., padrão alto","RP1Q":"Residência popular","GI":"Galpão industrial"};
+var BDI_MODOS=["Manual","Acórdão 2622/2013 – TCU"];
+var BDI_OBRAS=["Construção de edifícios","Construção de rodovias e ferrovias","Construção de redes de abastecimento de água, coleta de esgoto e construções correlatas","Construção e manutenção de estações e redes de distribuição de energia elétrica","Obras portuárias, marítimas e fluviais","Itens de mero fornecimento de materiais e equipamentos"];
+var BDI_QS=["1º quartil","Médio","3º quartil"];
+var BDI_TAB=[[20.34,22.12,25.00],[19.60,20.97,24.23],[20.76,24.18,26.44],[24.00,25.84,27.86],[22.80,27.48,30.95],[11.10,14.02,16.80]];
+function ehAcordao(){return /^Ac/.test(d.bdi_modo||"")}
 var CONS=["1 - Novo","2 - Entre novo e regular","3 - Regular","4 - Entre regular e reparos simples","5 - Reparos simples","6 - Entre reparos simples e importantes","7 - Reparos importantes","8 - Entre reparos importantes e sem valor","9 - Sem valor"];
 var FOTOCAT=["Identificação do logradouro","Identificação do condomínio","Identificação do avaliando","Fachada","Rua / entorno","Sala / living","Sala de jantar","Varanda / sacada","Cozinha","Despensa","Área de serviço","Lavabo","Escritório","Quartos","Suíte","Banheiros","Banheiro de suíte","Vaga de garagem","Área externa / quintal","Benfeitorias","Patologias / danos","Terreno / divisas","Outras"];
 
@@ -320,11 +329,16 @@ var S=[
 ]},
 {id:"fotos",t:"Fotos e anexos",sub:"Somente fotos do imóvel: fachada, cômodos, entorno e danos. A matrícula e o IPTU são anexados no quadro do topo. As imagens são reduzidas antes do envio.",photos:1},
 {id:"evol",t:"Método evolutivo",sub:"Valor do imóvel = (terreno + construção) × fator de comercialização.",m:["Evolutivo"],f:[
- {k:"cub_tip",l:"Tipologia do CUB",ty:"text",req:1,h:"Ex.: R1-N, PP-4-N, R8-B, GI."},
- {k:"cub_val",l:"Valor do CUB (R$/m²)",ty:"number",req:1,h:"Valor da tipologia informada, não de outra."},
- {k:"cub_mes",l:"Mês de referência do CUB",ty:"text",req:1},
- {k:"cub_uf",l:"Sindicato (UF) do CUB",ty:"text"},
- {k:"bdi",l:"BDI (%)",ty:"number"},
+ {k:"cub_uf",l:"Estado do CUB (Sinduscon)",ty:"select",o:CUB_UFS,req:1,rr:1,h:"Tabela oficial do Sinduscon do estado, publicada pela CBIC (cub.org.br)."},
+ {k:"cub_ref",l:"Mês de referência do CUB",ty:"month",req:1,rr:1,h:"O CUB de cada mês sai até o dia 5 do mês seguinte."},
+ {k:"cub_tip",l:"Tipologia do CUB (projeto-padrão)",ty:"select",o:CUB_TIPS,ol:CUB_TIPS_L,req:1,rr:1},
+ {k:"cub_val",l:"Valor do CUB (R$/m²)",ty:"number",req:1,h:"Vem sozinho da tabela do Sinduscon. Só digite se usar a inserção manual."},
+ {ty:"box",id:"cubbox"},
+ {k:"bdi_modo",l:"Como definir o BDI",ty:"select",o:BDI_MODOS,rr:1,h:"Manual: você digita o BDI. Acórdão: a ficha usa a tabela do TCU e põe o print no laudo."},
+ {k:"bdi_obra",l:"Tipo de obra (Acórdão 2622/2013)",ty:"select",o:BDI_OBRAS,rr:1,si:ehAcordao},
+ {k:"bdi_quart",l:"Quartil (Acórdão 2622/2013)",ty:"select",o:BDI_QS,rr:1,si:ehAcordao},
+ {k:"bdi",l:"BDI (%)",ty:"number",h:"No modo Acórdão, o valor vem da tabela do TCU."},
+ {ty:"box",id:"bdibox"},
  {k:"a_equiv",l:"Área equivalente de construção (m²)",ty:"number",h:"Se tiver varandas, garagem ou áreas com coeficiente diferente, descreva abaixo."},
  {k:"vida_util",l:"Vida útil referencial (anos)",ty:"number"},
  {k:"heid_tab",l:"Tabela de Heidecke que prefere",ty:"select",o:["Letras (A a I)","Números (1,0 a 5,0)","Sem preferência"]},
@@ -398,17 +412,18 @@ function defaults(){var o={fotos:[],docs:[],amostra:[],grau_v2:1};S.forEach(func
 
 /* ---------- renderização ---------- */
 function fieldEl(f){
+  if(f.ty==="box")return h("div",{class:"f wide",id:f.id});
   var box=h("div",{class:"f"+(f.w?" wide":"")});
   var id="f_"+f.k;
   var lr=h("div",{class:"lr"},[h("label",{class:"l","for":f.ty==="checks"||f.ty==="table"?null:id},[f.l,f.req?h("span",{class:"rq",text:" *"}):null,f.ia?h("span",{class:"ia",text:f.ia==="iptu"?" · Claude preenche (IPTU)":" · Claude preenche"}):null])]);
   box.appendChild(lr);
   var v=d[f.k], el;
   if(f.ty==="textarea"){el=h("textarea",{id:id,rows:3});el.value=v||""}
-  else if(f.ty==="select"){el=h("select",{id:id},[h("option",{value:"",text:"Selecione"})].concat(f.o.map(function(o){return h("option",{value:o,text:o})})));el.value=v||""}
+  else if(f.ty==="select"){var ops=f.o.slice();if(v&&ops.indexOf(v)<0)ops.push(v);el=h("select",{id:id},[h("option",{value:"",text:"Selecione"})].concat(ops.map(function(o){return h("option",{value:o,text:f.ol&&f.ol[o]?o+" – "+f.ol[o]:o})})));el.value=v||""}
   else if(f.ty==="checks"){el=h("div",{class:"checks",id:id});var cur0=v||[];f.o.forEach(function(o,i){var cb=h("input",{type:"checkbox",id:id+i});cb.checked=cur0.indexOf(o)>=0;cb.addEventListener("change",function(){var a=(d[f.k]||[]).slice();var j=a.indexOf(o);if(cb.checked&&j<0)a.push(o);if(!cb.checked&&j>=0)a.splice(j,1);d[f.k]=a;changed()});el.appendChild(h("label",{"for":id+i},[cb,o]))})}
   else if(f.ty==="table"){el=tableEl(f)}
-  else{el=h("input",{id:id,type:f.ty==="number"?"number":f.ty==="date"?"date":"text",step:f.ty==="number"?"any":null,inputmode:f.ty==="number"?"decimal":null,list:f.dl||null});el.value=v==null?"":v}
-  if(f.ty!=="checks"&&f.ty!=="table"){el.addEventListener("input",function(){d[f.k]=f.ty==="number"&&el.value!==""?Number(el.value):el.value;changed();if(f.k==="metodo")render()})}
+  else{el=h("input",{id:id,type:f.ty==="number"?"number":f.ty==="date"?"date":f.ty==="month"?"month":"text",step:f.ty==="number"?"any":null,inputmode:f.ty==="number"?"decimal":null,list:f.dl||null});el.value=v==null?"":v}
+  if(f.ty!=="checks"&&f.ty!=="table"){el.addEventListener(f.rr?"change":"input",function(){d[f.k]=f.ty==="number"&&el.value!==""?Number(el.value):el.value;if(f.rr)evolMudou();changed();if(f.k==="metodo"||f.rr)render()})}
   if(f.act)lr.appendChild(actBtn(f,el));
   box.appendChild(el);
   if(f.h)box.appendChild(h("div",{class:"hint",text:f.h}));
@@ -501,7 +516,7 @@ function render(){
     sec.appendChild(h("h2",{},[h("span",{class:"n",text:nn}),s.t]));
     if(s.sub)sec.appendChild(h("p",{class:"sub",text:s.sub}));
     if(s.photos)sec.appendChild(photosEl());
-    else{var g=h("div",{class:"grid"});s.f.forEach(function(f){g.appendChild(fieldEl(f))});sec.appendChild(g);if(s.id==="result"){sec.appendChild(h("div",{id:"resres"}));sec.appendChild(h("div",{id:"fzbox"}))}}
+    else{var g=h("div",{class:"grid"});s.f.forEach(function(f){if(f.si&&!f.si())return;g.appendChild(fieldEl(f))});sec.appendChild(g);if(s.id==="result"){sec.appendChild(h("div",{id:"resres"}));sec.appendChild(h("div",{id:"fzbox"}))}}
     main.appendChild(sec);
     idx.appendChild(h("a",{href:"#s_"+s.id,"data-s":s.id,title:s.t},[h("span",{class:"n",text:nn}),ABA[s.id]||s.t,h("i",{"aria-hidden":"true"})]));
   });
@@ -513,7 +528,7 @@ function update(){
   S.forEach(function(s){
     if(!visible(s))return;
     var a=$('#idx a[data-s="'+s.id+'"]');if(!a)return;
-    var fs=s.f||[],n=0,tot=fs.length;
+    var fs=(s.f||[]).filter(function(f){return f.k&&(!f.si||f.si())}),n=0,tot=fs.length;
     if(s.photos){var c=(d.fotos||[]).length;a.className=c>=6?"done":c?"part":"";return}
     fs.forEach(function(f){if(filled(f))n++;else if(f.req)miss.push(s.t+": "+f.l)});
     a.className=n===tot?"done":n?"part":"";
@@ -528,6 +543,7 @@ function update(){
   var cp=$("#cPend");if(cp){cp.textContent=cur?String(miss.length):"—";cp.className="val pend"+(cur&&!miss.length?" zero":"");cp.title=cur?(miss.length?"Itens essenciais que faltam":"Itens essenciais completos"):""}
   document.querySelectorAll("#form input[type=number]").forEach(function(e){e.classList.toggle("vazio",e.value==="")});
   if(typeof pintarFz==="function"&&typeof marca!=="undefined")pintarFz();
+  if(typeof pintarEvol==="function")pintarEvol();
   pintarEnqAuto();
   if(cur&&d.res_excel&&d.res_excel.id&&!d.enq_auto&&!enqTentado[cur]){enqTentado[cur]=1;regrauExcel()}
   carimbo();
@@ -1116,6 +1132,8 @@ function dadosFicha(){
   var x=JSON.parse(JSON.stringify(d));
   x.fotos=(d.fotos||[]).map(function(p,i){return "Foto "+(i+1)+": "+([p.cat,p.leg].filter(Boolean).join(" - ")||"sem legenda")});
   x.docs=(d.docs||[]).map(function(p){return (p.tipo==="iptu"?"IPTU: ":"Matrícula: ")+(p.nome||"")});
+  if(x.cub_doc){x.cub_documento={sinduscon:x.cub_doc.sinduscon,mes:x.cub_doc.mes,tipologia:x.cub_doc.tip,valor:x.cub_doc.val,desoneracao:x.cub_doc.desoneracao||null,manual:!!x.cub_doc.manual};delete x.cub_doc}
+  if(x.bdi_doc){if(ehAcordao()&&bdiPronto())x.bdi_documento={fonte:"Acórdão nº 2622/2013 – TCU – Plenário, item 9.1",tipo_de_obra:x.bdi_doc.obra,quartil:x.bdi_doc.quartil,bdi:x.bdi_doc.pct};delete x.bdi_doc}
   ["_titulo","_nome","laudo_word","laudos_word","_atualizado","sda","laudo_gerado","status","grau_fund","grau_prec","grau_fund_rel","grau_prec_rel","grau_v2","enq_auto","enq_item1","enq_item2","enq_item3","enq_item4","enq_item5","enq_item6"].forEach(function(k){delete x[k]});
   Object.keys(x).forEach(function(k){var v=x[k];if(v===""||v==null||(Array.isArray(v)&&!v.some(function(r){return r&&(typeof r!=="object"||Object.keys(r).length)})))delete x[k]});
   return x;
@@ -1154,7 +1172,7 @@ function basePrompt(sda,ex){
 var PARTES=[
   function(){return "TAREFA: escreva as seções 1, 2, 3, 4 e 5 (a capa já é montada pela ficha; não escreva capa nem resumo). Na seção 1, identifique apenas o solicitante (nome e CPF/CNPJ), sem citar o proprietário. Na seção 5, inclua: lista com tipo do bem, matrícula, ocupação, endereço, cidade, área construída e área do terreno; e depois os subtítulos, cada um num bloco do tipo sub: '5.1 Documentação' (matrícula, IPTU e divergências entre eles). '5.2 Caracterização da região', atendendo ao item 7.3.1 da NBR 14653-2, com parágrafos sobre: aspectos gerais (inclusive estigmas ou usos anteriores atípicos; se não houver informação, diga que não foram identificados na vistoria); aspectos físicos (relevo, natureza do solo, condições ambientais e riscos); localização e polos de influência; ZONEAMENTO E USO E OCUPAÇÃO DO SOLO (lei municipal, zona e parâmetros: coeficiente de aproveitamento, taxa de ocupação, recuos, usos permitidos; use o campo zoneamento_reg; se estiver vazio, indique o que souber com segurança sobre a legislação do município e marque [A CONFERIR] em número de lei, zona e parâmetros) confrontado com o uso real observado (campo uso_ocup e uso_pred), concluindo a tendência de ocupação de curto e médio prazo; infraestrutura urbana conforme a lista da norma (sistema viário, transporte coletivo, coleta de resíduos, água, energia elétrica, telefone, dados/TV, esgoto sanitário, águas pluviais, gás canalizado), dizendo o que existe e o que não existe; atividades existentes (comércio, indústria, serviços); e equipamentos comunitários (segurança, educação, saúde, cultura e lazer). '5.3 Caracterização do terreno', atendendo ao item 7.3.2 da NBR 14653-2 mesmo quando o método for comparativo e o imóvel tiver construção: localização com limites e confrontações (campo confront ou a matrícula), explicitando obrigatoriamente a posição do observador (de quem olha da rua para o imóvel); uso atual e vocação, confrontados com a legislação; dimensões (frente, fundos, área), forma, topografia, superfície e natureza do solo; infraestrutura que serve o lote; restrições físicas e legais (APP, servidões, recuos, faixa non aedificandi, ônus); e se o terreno está adequadamente aproveitado, subaproveitado ou superaproveitado em relação ao zoneamento (campo aproveit; sem ele, avalie e marque [A CONFERIR]). '5.4 Caracterização das benfeitorias' (construção, padrão construtivo, estado de conservação, idade, condições de ocupação e patologias aparentes, comparando com a documentação); pule este subitem se for terreno sem construção. E '5.5 Especificações técnicas' com uma tabela dos cômodos e acabamentos quando houver. Nunca cite no texto nomes internos de campos da ficha (como zoneamento_reg, uso_ocup, confront, aproveit) nem diga que um campo 'não foi informado': escreva o conteúdo técnico ou marque [A CONFERIR] no ponto que falta."},
   function(){return "TAREFA: escreva somente a seção 6 (Diagnóstico de Mercado), conforme a NBR 14653-1 (estrutura, conduta e desempenho do mercado), sobre o mercado imobiliário de "+([d.bairro,d.cidade].filter(Boolean).join(", ")||"[cidade]")+(d.uf?"/"+d.uf:"")+" para imóvel do tipo "+(d.tipo_imovel||"informado na ficha")+(d.finalidade?" (finalidade: "+d.finalidade+")":"")+", com base no seu próprio conhecimento. Organize em três subitens, cada um num bloco do tipo sub seguido de um parágrafo: '6.1 Estrutura do mercado' (segmento e porte do município, população se souber, perfil econômico, oferta e demanda desse tipo de imóvel, concentração da oferta, imóveis substitutos); '6.2 Conduta do mercado' (comportamento de compradores e vendedores: margem de negociação entre preço pedido e preço fechado, formas de pagamento e acesso a crédito e efeito dos juros, tempo de exposição típico até a venda ou locação); '6.3 Desempenho do mercado' (absorção, evolução recente de preços, tendência de curto prazo e conclusão de liquidez"+(d.liquidez?" ("+d.liquidez+")":"")+", justificada). Cada parágrafo com no máximo 7 linhas (cerca de 90 palavras), sem listas, sem tabelas e sem marcações [A CONFERIR]. Escreva o diagnóstico com o seu conhecimento do mercado da cidade e do segmento; não escreva frases dizendo que a ficha não traz dados ou que não há elementos para quantificar. Use só fatos que você conhece com segurança; se não souber um número, não o cite."},
-  function(){return "TAREFA: escreva somente a seção 7 (Indicação do Método e Procedimentos). Indique o método da ficha e detalhe os procedimentos; no comparativo, descreva o período da pesquisa, a amostra (quantidade de dados pesquisados e utilizados) e cada variável (tipo, amplitude e hipótese) a partir do relatório de resultados (PDF) e da planilha (Excel) anexados. Organize a seção em subitens numerados (7.1, 7.2...), cada subtítulo num bloco do tipo sub. No subitem 'Variáveis analisadas', cada variável vai num bloco do tipo var, no formato {\"tipo\":\"var\",\"nome\":\"Área construída\",\"texto\":\"tipo, amplitude e hipótese\"}; não numere as variáveis."},
+  function(){return "TAREFA: escreva somente a seção 7 (Indicação do Método e Procedimentos). Indique o método da ficha e detalhe os procedimentos; no comparativo, descreva o período da pesquisa, a amostra (quantidade de dados pesquisados e utilizados) e cada variável (tipo, amplitude e hipótese) a partir do relatório de resultados (PDF) e da planilha (Excel) anexados. Organize a seção em subitens numerados (7.1, 7.2...), cada subtítulo num bloco do tipo sub. No subitem 'Variáveis analisadas', cada variável vai num bloco do tipo var, no formato {\"tipo\":\"var\",\"nome\":\"Área construída\",\"texto\":\"tipo, amplitude e hipótese\"}; não numere as variáveis."+(d.metodo==="Evolutivo"?" No evolutivo, use o CUB/m² (cub_documento: Sinduscon, mês, tipologia e valor) e o BDI"+(ehAcordao()?" (bdi_documento: Acórdão 2622/2013 – TCU, tipo de obra e quartil)":"")+" informados na ficha. NÃO reproduza a tabela do CUB nem a do BDI e não escreva o subitem 'Custo unitário básico e BDI adotados': a ficha insere esse subitem, com as duas tabelas, no fim da seção 7.":"")},
   function(){return "TAREFA: escreva as seções 8, 9, 10 e 11. Use os GRAUS DO LAUDO informados acima e os valores da ficha (vu_calc, v_calc, ic_min, ic_max, r2, arbitrio, v_final, liquidez, area_ref). Não calcule nem estime valores que não estejam na ficha; marque [A CONFERIR] no lugar. Na 9, comece pelo subitem '9.1 Resultado da avaliação' (bloco sub) com um parágrafo curto de apresentação; NÃO escreva tabela no 9.1: a ficha insere a tabela do intervalo de confiança e do campo de arbítrio logo após esse parágrafo. Se a planilha anexada trouxer o quadro do grau de fundamentação, comente na 8 o enquadramento atingido sem reproduzir o quadro nem o texto de rebaixamento de grau, que são inseridos automaticamente logo após a seção 8. Não escreva local, data nem assinatura. Use o relatório de resultados (PDF) para os números do resultado quando a ficha não os tiver. Na 11, liste os anexos: Anexo I dados de mercado; Anexo II resultado do tratamento estatístico; Anexo III relatório fotográfico; Anexo IV documentação; ART."+(ultimoAdotado&&ultimoAdotado.transacao?" As amostras são de TRANSAÇÃO: não há desconto, redutor de oferta, FipeZAP nem ajuste no campo de arbítrio; o valor adotado é a estimativa de tendência central (valor unitário médio × área de referência). Na 9, escreva só o subitem '9.1 Resultado da avaliação' (bloco sub); NÃO escreva o subitem 9.2 Valor adotado: a ficha o insere com o valor adotado de "+reais(ultimoAdotado.final)+". Na 10, use esse valor adotado (v_final) e não fale em desconto nem em campo de arbítrio."
     :ultimoAdotado?" Na 9, escreva só o subitem '9.1 Resultado da avaliação' (bloco sub) com a tabela; NÃO escreva o subitem 9.2 Valor adotado nem a justificativa do desconto: a ficha insere o 9.2 com o desconto médio do FipeZAP ("+pctTxt(ultimoAdotado.pct)+") e o valor adotado de "+reais(ultimoAdotado.final)+". Na 10, use esse valor adotado (v_final).":"")}
 ];
@@ -1266,8 +1284,144 @@ function formFzManual(){
       h("button",{type:"button",text:"Cancelar",onclick:function(){fzForm=false;pintarFz(true)}})]),
     msg]);
 }
+/* ---------- CUB/m² e BDI do método evolutivo ----------
+   A rotina "CUB" do GitHub baixa todo dia a tabela de cada Sinduscon no site da CBIC (cub.org.br); uma janela do
+   GitHub Pages marca na imagem a tipologia escolhida (e, no BDI, a célula do Acórdão 2622/2013-TCU) e devolve para cá */
+var EV_URL="app://ficha/evolutivo/",EV_ORIGIN="app://ficha",evErr={},evForm=false;
+var MESES_PT=["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
+function cubUf(){var m=String(d.cub_uf||"").toUpperCase().match(/\b([A-Z]{2})\s*$/);return m?m[1]:""}
+function refTxt(r){var m=String(r||"").match(/^(\d{4})-(\d{2})$/);return m?MESES_PT[+m[2]-1].replace(/^./,function(c){return c.toUpperCase()})+"/"+m[1]:""}
+function bdiIdx(){return {o:BDI_OBRAS.indexOf(d.bdi_obra),q:BDI_QS.indexOf(d.bdi_quart)}}
+function cubPronto(){var c=d.cub_doc;return !!(c&&c.img&&(c.manual||(c.uf===cubUf()&&c.ref===d.cub_ref&&c.tip===d.cub_tip)))}
+function bdiPronto(){var b=d.bdi_doc,ix=bdiIdx();return !!(b&&b.img&&b.iobra===ix.o&&b.iq===ix.q)}
+function cubPedido(){return !!(cubUf()&&/^\d{4}-\d{2}$/.test(d.cub_ref||"")&&d.cub_tip&&!(d.cub_doc&&d.cub_doc.manual))}
+function bdiPedido(){var ix=bdiIdx();return ehAcordao()&&ix.o>=0&&ix.q>=0}
+/* chamado quando muda estado, mês, tipologia, modo/obra/quartil do BDI */
+function evolMudou(){
+  if(!d.cub_ref&&d.cub_mes){var m=String(d.cub_mes).toLowerCase().match(/([a-zç]+)\s*[\/ de]+\s*(\d{4})/);if(m&&MESES_PT.indexOf(m[1])>=0)d.cub_ref=m[2]+"-"+("0"+(MESES_PT.indexOf(m[1])+1)).slice(-2)}
+  if(cubPronto()&&!d.cub_doc.manual&&d.cub_doc.val>0){d.cub_val=d.cub_doc.val;d.cub_mes=d.cub_doc.mes}
+  else if(d.cub_doc&&!d.cub_doc.manual&&!cubPronto())evErr.cub="";
+  if(bdiPedido()){var ix=bdiIdx();d.bdi=BDI_TAB[ix.o][ix.q]}
+}
+/* abre a janela só com o que falta (ou tudo, se forca); devolve quando chegar tudo ou em 25 s */
+function buscarEvol(forca){
+  var p=new URLSearchParams(),qc=cubPedido()&&(forca||!cubPronto()),qb=bdiPedido()&&(forca||!bdiPronto());
+  if(!qc&&!qb)return Promise.resolve(false);
+  if(qc){p.set("uf",cubUf());p.set("ref",d.cub_ref);p.set("tip",d.cub_tip)}
+  if(qb){var ix=bdiIdx();p.set("obra",ix.o);p.set("q",ix.q)}
+  var w=null;try{w=window.open(EV_URL+"?"+p.toString(),"ficha_evol","popup,width=680,height=560")}catch(e){}
+  if(!w){if(qc)evErr.cub="O navegador bloqueou a janela do CUB. Libere as janelas (pop-ups) desta página e clique em Buscar de novo.";pintarEvol(true);return Promise.resolve(false)}
+  var alvo=cur,falta=(qc?1:0)+(qb?1:0);
+  return new Promise(function(res){
+    var fim=false,t=setTimeout(function(){if(qc&&!cubPronto()&&!evErr.cub)evErr.cub="A janela do CUB não respondeu. Tente de novo.";acaba()},25000);
+    function acaba(){if(fim)return;fim=true;clearTimeout(t);window.removeEventListener("message",onm);pintarEvol(true);res(true)}
+    function guarda(campo,blob,info){
+      if(!assets||!(blob instanceof Blob))return Promise.resolve();
+      return assets.upload(blob,{type:"image/png"}).then(function(r){
+        if(cur!==alvo){assets.delete(r.id).catch(function(){});return}
+        var velho=d[campo]&&d[campo].img;info.img={id:r.id};info.em=new Date().toISOString();d[campo]=info;
+        if(velho&&velho.id&&velho.id!==r.id)assets.delete(velho.id).catch(function(){});
+      });
+    }
+    function onm(e){
+      if(e.origin!==EV_ORIGIN||!e.data)return;var x=e.data;
+      if(x.type==="ficha-cub"&&qc){
+        qc=false;
+        if(x.erro){evErr.cub=x.erro==="sem_dados"?"Ainda não há a tabela do CUB de "+cubUf()+" para "+refTxt(d.cub_ref)+" na CBIC (o CUB sai até o dia 5 do mês seguinte; AL, AP, MS, RS, SP e TO não publicam lá). Use a inserção manual.":x.erro==="sem_tipologia"?"A tabela desse Sinduscon não traz o projeto-padrão "+d.cub_tip+".":"Não consegui ler o CUB agora. Tente de novo.";if(--falta<=0)acaba();return}
+        evErr.cub="";
+        guarda("cub_doc",x.img,{uf:x.uf,ref:x.ref,tip:x.tip,val:x.val,mes:x.mes,sinduscon:x.sinduscon,fonte:x.fonte,desoneracao:x.desoneracao,emissao:x.emissao}).then(function(){
+          if(cur===alvo&&x.val>0){d.cub_val=x.val;d.cub_mes=x.mes;mostraCampos(["cub_val"]);changed()}
+          if(--falta<=0)acaba();
+        }).catch(function(){evErr.cub="Não consegui guardar a imagem do CUB.";if(--falta<=0)acaba()});
+      }
+      if(x.type==="ficha-bdi"&&qb){
+        qb=false;
+        if(x.erro){evErr.bdi="Não consegui ler a tabela do Acórdão agora. Tente de novo.";if(--falta<=0)acaba();return}
+        evErr.bdi="";
+        guarda("bdi_doc",x.img,{obra:x.obra,iobra:x.iobra,quartil:x.quartil,iq:x.iq,pct:x.pct,fonte:x.fonte,url:x.url}).then(function(){
+          if(cur===alvo){d.bdi=x.pct;mostraCampos(["bdi"]);changed()}
+          if(--falta<=0)acaba();
+        }).catch(function(){evErr.bdi="Não consegui guardar a imagem da tabela do Acórdão.";if(--falta<=0)acaba()});
+      }
+    }
+    window.addEventListener("message",onm);
+  });
+}
+function nBR(n,c){return Number(n).toLocaleString("pt-BR",{minimumFractionDigits:c==null?2:c,maximumFractionDigits:2})}
+function pintarEvol(forca){
+  var cb=$("#cubbox"),bb=$("#bdibox");
+  if(cb&&!(evForm&&!forca)){
+    cb.textContent="";
+    var c=d.cub_doc,ok=cubPronto(),man=c&&c.manual;
+    var txt=man?"Inserido manualmente: "+[c.sinduscon,c.mes,c.tip].filter(Boolean).join(" · ")+" — R$ "+nBR(c.val)+"/m².":
+      ok?c.sinduscon+" · "+c.mes+" · projeto-padrão "+c.tip+" ("+(CUB_TIPS_L[c.tip]||"")+"): R$ "+nBR(c.val)+"/m², "+(c.desoneracao||"sem desoneração")+".":
+      !cubPedido()?"Escolha o estado, o mês de referência e a tipologia. A ficha busca a tabela do Sinduscon e preenche o valor.":
+      "Ainda não buscado. Clique em Buscar CUB, ou a ficha busca sozinha ao gerar o laudo.";
+    var acoes=[];
+    if(man)acoes.push(h("button",{type:"button",text:"Voltar para a busca automática",onclick:function(){var v=d.cub_doc&&d.cub_doc.img;d.cub_doc=null;changed();if(assets&&v&&v.id)assets.delete(v.id).catch(function(){});buscarEvol(true)}}));
+    else if(cubPedido())acoes.push(h("button",{type:"button",class:ok?null:"pri",text:ok?"Buscar de novo":"Buscar CUB",onclick:function(){evErr.cub="";buscarEvol(true)}}));
+    acoes.push(h("button",{type:"button",text:man?"Trocar dados manuais":"Inserir manualmente",onclick:function(){evForm=true;pintarEvol(true)}}));
+    if(c&&c.img&&(ok||man))acoes.push(h("a",{href:"/_blob/"+c.img.id,target:"_blank",rel:"noopener",text:"Ver a tabela"}));
+    var card=h("div",{class:"falta ok",style:"margin-top:4px"},[
+      h("h3",{text:"Tabela do CUB/m² (vai para o item 7 do laudo)"}),
+      h("div",{text:txt}),
+      evErr.cub?h("div",{style:"color:var(--bad);margin-top:4px",text:evErr.cub}):null,
+      h("div",{style:"margin-top:8px;display:flex;gap:10px;flex-wrap:wrap;align-items:center"},acoes),
+      h("div",{class:"hint",style:"margin-top:6px",text:"No laudo entra a imagem da tabela oficial do Sinduscon com a tipologia marcada. Sem desoneração da mão de obra."})]);
+    if(evForm)card.appendChild(formCubManual());
+    cb.appendChild(card);
+  }
+  if(bb){
+    bb.textContent="";
+    if(!ehAcordao()){bb.appendChild(h("div",{class:"hint",text:d.bdi_modo==="Manual"?"BDI manual: digite o percentual no campo acima. O laudo não leva a tabela do Acórdão.":"Escolha como definir o BDI."}));return}
+    var b=d.bdi_doc,okb=bdiPronto(),ix=bdiIdx();
+    var tb=ix.o<0||ix.q<0?"Escolha o tipo de obra e o quartil.":
+      "BDI de "+nBR(BDI_TAB[ix.o][ix.q])+"% ("+BDI_QS[ix.q].toLowerCase()+", "+BDI_OBRAS[ix.o].toLowerCase()+"), Acórdão nº 2622/2013 – TCU – Plenário, item 9.1."+(okb?" Tabela pronta para o laudo.":" A tabela ainda não foi buscada: clique em Buscar tabela, ou a ficha busca sozinha ao gerar o laudo.");
+    var ab=[];
+    if(bdiPedido())ab.push(h("button",{type:"button",class:okb?null:"pri",text:okb?"Buscar de novo":"Buscar tabela do Acórdão",onclick:function(){evErr.bdi="";buscarEvol(true)}}));
+    if(b&&b.img&&okb)ab.push(h("a",{href:"/_blob/"+b.img.id,target:"_blank",rel:"noopener",text:"Ver a tabela"}));
+    bb.appendChild(h("div",{class:"falta ok",style:"margin-top:4px"},[
+      h("h3",{text:"BDI pelo Acórdão 2622/2013 – TCU (vai para o item 7 do laudo)"}),
+      h("div",{text:tb}),
+      evErr.bdi?h("div",{style:"color:var(--bad);margin-top:4px",text:evErr.bdi}):null,
+      ab.length?h("div",{style:"margin-top:8px;display:flex;gap:10px;flex-wrap:wrap;align-items:center"},ab):null,
+      h("div",{class:"hint",style:"margin-top:6px",text:"No laudo entra o print da tabela \"Valores do BDI por tipo de obra\" do acórdão, com o tipo de obra e o quartil marcados."})]));
+  }
+}
+/* inserção manual do CUB: print da tabela + valor + mês + Sinduscon (para estados fora da CBIC ou mês ainda não baixado) */
+function formCubManual(){
+  var base=d.cub_doc&&d.cub_doc.manual?d.cub_doc:{};
+  var arq=h("input",{type:"file",accept:"image/*",id:"cum_img"});
+  var val=h("input",{type:"number",step:"any",inputmode:"decimal",id:"cum_val"});val.value=base.val||d.cub_val||"";
+  var mes=h("input",{type:"text",id:"cum_mes",placeholder:"Novembro/2026"});mes.value=base.mes||refTxt(d.cub_ref)||"";
+  var sin=h("input",{type:"text",id:"cum_sin",placeholder:"Sinduscon-MT"});sin.value=base.sinduscon||(cubUf()?"Sinduscon-"+cubUf():"");
+  var msg=h("div",{class:"note"});
+  function campo(el,rot,dica){return h("div",{class:"f"},[h("label",{class:"l","for":el.id,text:rot}),el,dica?h("div",{class:"hint",text:dica}):null])}
+  return h("div",{style:"margin-top:12px;border-top:1px solid var(--line);padding-top:12px"},[
+    h("div",{class:"grid"},[
+      h("div",{class:"f wide"},[h("label",{class:"l","for":"cum_img",text:"Print da tabela do CUB"}),arq,h("div",{class:"hint",text:"Imagem (PNG ou JPG) da tabela do Sinduscon."+(base.img?" Se não escolher outra, mantenho a atual.":"")})]),
+      campo(val,"Valor do CUB da tipologia "+(d.cub_tip||"")+" (R$/m²)"),
+      campo(mes,"Mês de referência","Ex.: Novembro/2026"),
+      campo(sin,"Sinduscon","Ex.: Sinduscon-MT")]),
+    h("div",{style:"margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"},[
+      h("button",{type:"button",class:"pri",text:"Salvar e usar estes dados",onclick:function(){
+        var v=Number(String(val.value).replace(",","."));
+        if(!(v>0)){msg.textContent="Informe o valor do CUB em R$/m².";return}
+        if(!mes.value.trim()||!sin.value.trim()){msg.textContent="Preencha o mês e o Sinduscon.";return}
+        var f=arq.files[0];
+        if(!f&&!base.img){msg.textContent="Anexe o print da tabela.";return}
+        function grava(img){var velho=d.cub_doc&&d.cub_doc.img;d.cub_doc={manual:true,uf:cubUf(),ref:d.cub_ref||"",tip:d.cub_tip||"",val:v,mes:mes.value.trim(),sinduscon:sin.value.trim(),img:img,em:new Date().toISOString()};d.cub_val=v;d.cub_mes=mes.value.trim();evForm=false;evErr.cub="";mostraCampos(["cub_val"]);changed();pintarEvol(true);if(assets&&velho&&velho.id&&velho.id!==img.id&&f)assets.delete(velho.id).catch(function(){})}
+        if(!f){grava(base.img);return}
+        if(!assets){msg.textContent="Só quem edita a ficha pode guardar o print.";return}
+        msg.textContent="Guardando o print...";
+        assets.upload(f,{type:f.type||"image/png"}).then(function(r){grava({id:r.id})}).catch(function(e){msg.textContent="Não consegui guardar o print ("+((e&&e.code)||(e&&e.message)||"erro")+")."});
+      }}),
+      h("button",{type:"button",text:"Cancelar",onclick:function(){evForm=false;pintarEvol(true)}})]),
+    msg]);
+}
 async function gerarLaudo(){
   var btn=$("#btngerar"),stop=$("#btnparar");
+  var evP=d.metodo==="Evolutivo"?buscarEvol(false):Promise.resolve(false); /* CUB e BDI do evolutivo: abre a janela já no clique */
   var fzP=usaFipe()?buscarFipezap():Promise.resolve(null); /* abre já no clique, para o navegador não bloquear a janela; transação não busca */
   var sample=window.claude?await claude.use("sample"):null;
   var dl=window.claude?await claude.use("downloads"):null;
@@ -1281,6 +1435,11 @@ async function gerarLaudo(){
     var avisos=[];
     if(usaFipe()&&!adot)avisos.push(!(d.vu_calc>0)||!(d.area_ref>0)?"o 9.2 com o desconto do FipeZAP NÃO entrou porque faltam o valor unitário calculado e/ou a área de referência (folha Resultado)":"o 9.2 com o desconto do FipeZAP NÃO entrou porque a janela do FipeZAP não respondeu (libere pop-ups e gere de novo, ou preencha o desconto à mão)");
     if(!(d.docs||[]).some(function(p){return p.tipo==="mat"}))avisos.push("a matrícula não está guardada na ficha, então o Anexo IV saiu sem ela");
+    if(d.metodo==="Evolutivo"){
+      geraMsg("Buscando o CUB e o BDI...");await evP;
+      if(!cubPronto())avisos.push("a tabela do CUB NÃO entrou no item 7"+(evErr.cub?": "+evErr.cub:cubPedido()?" (a janela do CUB não respondeu; libere pop-ups e gere de novo)":" (preencha estado, mês e tipologia do CUB na folha Evolutivo)"));
+      if(ehAcordao()&&!bdiPronto())avisos.push("a tabela do Acórdão 2622/2013 NÃO entrou no item 7"+(evErr.bdi?": "+evErr.bdi:bdiPedido()?" (a janela não respondeu; gere de novo)":" (escolha o tipo de obra e o quartil)"));
+    }
     if(adot&&(d.arbitrio!==-adot.pct||d.v_final!==adot.final)){d.arbitrio=adot.pct?-adot.pct:0;d.v_final=adot.final;mostraCampos(["arbitrio","v_final"]);changed()}
     geraMsg("Lendo os anexos do resultado...");
     var ex=await anexosResultado();ex.adotado=adot;
@@ -1466,6 +1625,22 @@ async function montarDocx(secoes,ex){
       ].filter(Boolean));
     }
   }
+  /* evolutivo: tabela do CUB/m² (Sinduscon) e tabela do BDI (Acórdão 2622/2013-TCU) no fim do item 7, com o valor marcado */
+  async function figInfo(id,mw,mh){try{var fb=await (await fetch("/_blob/"+id)).blob(),bm=await createImageBitmap(fb),w=mw,hh=Math.round(bm.height*w/bm.width);if(hh>mh){hh=mh;w=Math.round(bm.width*hh/bm.height)}return {ab:await fb.arrayBuffer(),w:w,h:hh}}catch(e){return null}}
+  var cubInfo=null,bdiInfo=null,CU=d.cub_doc,BD=d.bdi_doc;
+  if(d.metodo==="Evolutivo"){
+    if(CU&&CU.img&&cubPronto())cubInfo=await figInfo(CU.img.id,560,620);
+    if(ehAcordao()&&BD&&BD.img&&bdiPronto())bdiInfo=await figInfo(BD.img.id,560,640);
+    var s7=secoes.filter(function(s){return /^\s*0?7\b/.test(String(s.titulo||""))})[0];
+    if(s7&&(cubInfo||bdiInfo)){
+      var em7=false;s7.blocos=(s7.blocos||[]).filter(function(b){if(!b)return false;if(b.tipo==="cub"||b.tipo==="bdi")return false;if(b.tipo==="sub")em7=/custo unit[áa]rio b[áa]sico e bdi adotados/i.test(b.texto||"");return !em7});
+      var nv=[{tipo:"sub",texto:"Custo unitário básico e BDI adotados"}];
+      if(cubInfo)nv.push({tipo:"p",texto:"Para o custo de reprodução da benfeitoria foi adotado o Custo Unitário Básico de Construção (CUB/m²) do projeto-padrão "+CU.tip+(CUB_TIPS_L[CU.tip]?" ("+CUB_TIPS_L[CU.tip].toLowerCase()+")":"")+", calculado conforme a ABNT NBR 12.721:2006 e publicado pelo "+CU.sinduscon+" para o mês de "+CU.mes+(CU.manual?"":", "+(CU.desoneracao||"sem desoneração da mão de obra"))+", no valor de R$ "+nBR(CU.val)+"/m², conforme a tabela reproduzida abaixo."},{tipo:"cub"});
+      if(bdiInfo)nv.push({tipo:"p",texto:"Sobre o custo foi aplicada a taxa de Benefícios e Despesas Indiretas (BDI) de "+nBR(BD.pct)+"%, correspondente ao "+(BD.iq===1?"valor médio":BD.quartil)+" para o tipo de obra \u201c"+BD.obra.toLowerCase()+"\u201d da tabela de valores do BDI por tipo de obra do Acórdão nº 2622/2013 – TCU – Plenário, item 9.1, reproduzida abaixo."},{tipo:"bdi"});
+      else if(d.bdi>0)nv.push({tipo:"p",texto:"Sobre o custo foi aplicada a taxa de Benefícios e Despesas Indiretas (BDI) de "+nBR(d.bdi)+"%."});
+      s7.blocos=s7.blocos.concat(nv);
+    }
+  }
   /* variáveis do 7 (Variáveis analisadas): cada uma vira bloco "var" (bolinha e nome em negrito, sem numeração) */
   function partVar(t){var m=String(t||"").match(/^([^:–—]{2,60}?)\s*[:–—]\s+(.+)$/);if(!m)return null;var tx=m[2].trim();return {tipo:"var",nome:m[1].trim(),texto:tx.charAt(0).toUpperCase()+tx.slice(1)}}
   secoes.forEach(function(s){
@@ -1526,6 +1701,8 @@ async function montarDocx(secoes,ex){
         else if(b.tipo==="var"){P(b.nome,{larg:LW-48,depois:60,b:1});if(b.texto)P(b.texto,{mult:1.15,depois:120})}
         else if(b.tipo==="fipezap"&&fzInfo){R(fzInfo.h+tw(120),{keep:1});P("Percentual médio de desconto",{pt:9,depois:200})}
         else if(b.tipo==="satelite"&&satInfo){R(satInfo.h+tw(120),{keep:1});P("Localização do imóvel e entorno.",{pt:9,depois:200})}
+        else if(b.tipo==="cub"&&cubInfo){R(cubInfo.h+tw(120),{keep:1});P("Tabela do CUB/m² – fonte",{pt:9,depois:200})}
+        else if(b.tipo==="bdi"&&bdiInfo){R(bdiInfo.h+tw(120),{keep:1});P("Valores do BDI por tipo de obra – fonte",{pt:9,depois:200})}
         else if(b.tipo==="lista")(b.itens||[]).forEach(function(it){P(it,{larg:LW-48,depois:60})});
         else if(b.tipo==="tabela"&&Array.isArray(b.linhas)&&b.linhas.length){tabelaH(b.linhas,10);P("")}
         else if(b.texto)P(b.texto,{mult:1.15,depois:120});
@@ -1579,6 +1756,10 @@ async function montarDocx(secoes,ex){
       if(b.tipo==="var"){kids.push(new D.Paragraph({bullet:{level:0},keepNext:!!b.texto,spacing:{before:80,after:60},children:[new D.TextRun({text:b.nome,bold:true})]}));if(b.texto)kids.push(par(b.texto))}
       else if(b.tipo==="fipezap"){if(fzInfo){kids.push(new D.Paragraph({alignment:D.AlignmentType.CENTER,keepNext:true,spacing:{before:120,after:0},children:[new D.ImageRun({data:fzInfo.ab,transformation:{width:fzInfo.w,height:fzInfo.h}})]}));kids.push(new D.Paragraph({alignment:D.AlignmentType.CENTER,spacing:{after:200},children:[new D.TextRun({text:"Percentual médio de desconto em transações (acumulado em 12 meses). Fonte: Pesquisa Raio-X FipeZAP – "+AD.fz.trimestre+" (Fipe e Grupo OLX).",italics:true,size:18})]}))}}
       else if(b.tipo==="satelite"){if(satInfo){kids.push(new D.Paragraph({alignment:D.AlignmentType.CENTER,keepNext:true,spacing:{before:120,after:0},children:[new D.ImageRun({data:satInfo.ab,transformation:{width:satInfo.w,height:satInfo.h}})]}));kids.push(new D.Paragraph({alignment:D.AlignmentType.CENTER,spacing:{after:200},children:[new D.TextRun({text:"Localização do imóvel e entorno. (Fonte: imagem de satélite Esri World Imagery)",italics:true,size:18})]}))}}
+      else if((b.tipo==="cub"&&cubInfo)||(b.tipo==="bdi"&&bdiInfo)){var fi=b.tipo==="cub"?cubInfo:bdiInfo;
+        kids.push(new D.Paragraph({alignment:D.AlignmentType.CENTER,keepNext:true,spacing:{before:120,after:0},children:[new D.ImageRun({data:fi.ab,transformation:{width:fi.w,height:fi.h}})]}));
+        kids.push(new D.Paragraph({alignment:D.AlignmentType.CENTER,spacing:{after:200},children:[new D.TextRun({text:b.tipo==="cub"?"Tabela do CUB/m² – "+CU.sinduscon+" – "+CU.mes+(CU.manual?"":" (fonte: CBIC, www.cub.org.br)")+". Em destaque: projeto-padrão "+CU.tip+".":"Valores do BDI por tipo de obra – Acórdão nº 2622/2013 – TCU – Plenário, item 9.1. Em destaque: "+BD.obra.toLowerCase()+", "+BD.quartil.toLowerCase()+" ("+nBR(BD.pct)+"%).",italics:true,size:18})]}))}
+      else if(b.tipo==="cub"||b.tipo==="bdi"){}
       else if(b.tipo==="sub")kids.push(new D.Paragraph({heading:D.HeadingLevel.HEADING_2,keepNext:true,spacing:{before:200,after:120},children:[new D.TextRun({text:(b.num?b.num+"  ":"")+b.texto,bold:true,size:24})]}));
       else if(b.tipo==="lista")(b.itens||[]).forEach(function(it){kids.push(new D.Paragraph({children:runs(it),bullet:{level:0},spacing:{after:60}}))});
       else if(b.tipo==="tabela"&&Array.isArray(b.linhas)&&b.linhas.length){kids.push(tabela(b.linhas));kids.push(new D.Paragraph({text:""}))}

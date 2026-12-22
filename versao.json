@@ -1,10 +1,11 @@
 {
-  "web": "20261207T180653",
+  "web": "20261222T164457",
   "arquivos": [
     "ficha.html",
     "shim.js",
     "satelite/index.html",
-    "fipezap/index.html"
+    "fipezap/index.html",
+    "evolutivo/index.html"
   ],
   "baixar": "https://github.com/weleveducacao-sketch/ficha-do-laudo/releases/latest/download/Ficha-do-Laudo.zip",
   "minPrograma": "0.3.0",
