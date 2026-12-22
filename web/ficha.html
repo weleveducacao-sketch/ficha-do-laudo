@@ -1205,6 +1205,10 @@ function buscarFipezap(){
     window.addEventListener("message",onm);
   });
 }
+/* último trimestre cujo Raio-X já deveria ter saído (cerca de 75 dias depois do fechamento do trimestre) */
+function fzEsperado(){var h=new Date(),a=h.getFullYear(),t=Math.floor(h.getMonth()/3)+1;for(var i=0;i<8;i++){var fimT=new Date(a,t*3,0);if((h-fimT)/864e5>=75)return {a:a,t:t};t--;if(!t){t=4;a--}}return null}
+function fzDoDado(fz){if(!fz)return null;var m=String(fz.ref||"").match(/^(\d{4})t([1-4])$/)||String(fz.trimestre||"").match(/([1-4])º trimestre de (\d{4})/);if(!m)return null;return /t/.test(fz.ref||"")&&m[0]===fz.ref?{a:+m[1],t:+m[2]}:{a:+m[2],t:+m[1]}}
+function fzAtrasado(fz){var e=fzEsperado(),x=fzDoDado(fz);return e&&x&&(x.a*4+x.t)<(e.a*4+e.t)?e:null}
 /* arredonda para baixo, em até 1%, para o número mais "redondo" possível */
 function valorComercial(v){var passos=[100000,50000,10000,5000,1000,500,100,50,10,1];for(var i=0;i<passos.length;i++){var r=Math.floor(v/passos[i])*passos[i];if(r>=v*0.99)return r}return Math.floor(v)}
 /* desconto do FipeZAP só para amostras de oferta; transação usa o valor unitário médio, sem desconto e sem arbítrio */
@@ -1247,6 +1251,7 @@ function pintarFz(forca){
   var card=h("div",{class:"falta ok",style:"margin-top:12px"},[
     h("h3",{text:"Desconto FipeZAP e valor adotado (item 9.2)"}),
     h("div",{text:fz?(man?"Inserido manualmente: ":"Busca automática: ")+"Raio-X FipeZAP do "+fz.trimestre+", desconto médio de "+pctTxt(fz.pct)+" em todas as transações, acumulado em 12 meses até "+fz.periodo+".":"Ainda não buscado. Ao gerar o laudo, a ficha busca sozinha o relatório mais recente."}),
+    fzAtrasado(fz)?h("div",{style:"color:var(--bad);margin-top:4px",text:"Atenção: este é o Raio-X do "+fz.trimestre+", mas o do "+fzAtrasado(fz).t+"º trimestre de "+fzAtrasado(fz).a+" já deve ter saído. "+(man?"Volte para a busca automática ou troque os dados manuais.":"Clique em Buscar FipeZAP agora; se continuar assim, insira manualmente.")}):null,
     a?h("div",{text:"Valor unitário "+reais(a.vu)+" − "+pctTxt(a.pct)+" = "+reais(a.vuA)+"/m² × "+a.area.toLocaleString("pt-BR")+" m² = "+reais(a.valor)+" → valor adotado "+reais(a.final)+" (arredondado "+pctTxt(a.arred)+" para baixo)."}):h("div",{class:"hint",text:"Preencha o valor unitário calculado e a área de referência para ver o valor adotado."}),
     h("div",{style:"margin-top:8px;display:flex;gap:10px;flex-wrap:wrap;align-items:center"},acoes),
     h("div",{class:"hint",style:"margin-top:6px",text:man?"Enquanto houver dados manuais, a ficha não faz a busca automática.":"Ao gerar o laudo, o desconto entra como campo de arbítrio e o valor adotado vai para a capa e para a conclusão."})]);
@@ -1435,6 +1440,7 @@ async function gerarLaudo(){
     var avisos=[];
     if(usaFipe()&&!adot)avisos.push(!(d.vu_calc>0)||!(d.area_ref>0)?"o 9.2 com o desconto do FipeZAP NÃO entrou porque faltam o valor unitário calculado e/ou a área de referência (folha Resultado)":"o 9.2 com o desconto do FipeZAP NÃO entrou porque a janela do FipeZAP não respondeu (libere pop-ups e gere de novo, ou preencha o desconto à mão)");
     if(!(d.docs||[]).some(function(p){return p.tipo==="mat"}))avisos.push("a matrícula não está guardada na ficha, então o Anexo IV saiu sem ela");
+    if(adot&&adot.fz&&fzAtrasado(adot.fz))avisos.push("o desconto do FipeZAP usado é do "+adot.fz.trimestre+", mas o Raio-X do "+fzAtrasado(adot.fz).t+"º trimestre de "+fzAtrasado(adot.fz).a+" já deve ter saído; confira na folha Resultado");
     if(d.metodo==="Evolutivo"){
       geraMsg("Buscando o CUB e o BDI...");await evP;
       if(!cubPronto())avisos.push("a tabela do CUB NÃO entrou no item 7"+(evErr.cub?": "+evErr.cub:cubPedido()?" (a janela do CUB não respondeu; libere pop-ups e gere de novo)":" (preencha estado, mês e tipologia do CUB na folha Evolutivo)"));

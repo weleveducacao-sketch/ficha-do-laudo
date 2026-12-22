@@ -33,9 +33,10 @@ try{
     if(/PERCENTUAL M[ÉE]DIO DE DESCONTO EM TRANSA/i.test(t)){pag=p;texto=t;break}
   }
   if(!pag){say("Não achei a página do percentual médio de desconto no relatório.",true);return}
-  var m=texto.match(/encerrado em ([a-zç]+ de \d{4}).{0,200}?atingiram (\d+(?:,\d+)?)\s*% considerando todas as transa/i);
-  if(!m){say("Não achei o percentual de todas as transações no texto da página.",true);return}
-  var periodo=m[1].toLowerCase(),pct=parseFloat(m[2].replace(",","."));
+  /* o texto muda de um relatório para outro ("atingiram 9%", "atingiram cerca de 9%"): pega o último % antes de "considerando todas as transações" */
+  var m=texto.match(/encerrado em ([a-zç]+ de \d{4})(.{0,220}?)considerando todas as transa/i),ns=m?m[2].match(/\d+(?:,\d+)?(?=\s*%)/g):null;
+  if(!m||!ns){say("Não achei o percentual de todas as transações no texto da página.",true);return}
+  var periodo=m[1].toLowerCase(),pct=parseFloat(ns[ns.length-1].replace(",","."));
   /* página inteira em 200 dpi, sem a faixa do rodapé (91,5% da altura), como na rotina original */
   var vp=pag.getViewport({scale:200/72}),c=document.createElement("canvas");
   c.width=Math.round(vp.width);c.height=Math.round(vp.height);
